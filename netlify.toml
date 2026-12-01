@@ -1,0 +1,6 @@
+[build]
+  command = "python -m pip install -r frontend/requirements.txt && python -m frontend.build"
+  publish = "frontend/dist"
+
+[build.environment]
+  PYTHON_VERSION = "3.13"
