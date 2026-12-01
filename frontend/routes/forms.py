@@ -77,7 +77,7 @@ def did_step(role):
 def origination_step(role):
     other = field("tomador_address", "Tomador", source="tomador_address") if role == "loan_broker" else field("broker_address", "Loan Broker", source="broker_address")
     return step("Originação", "Consulte propostas recebidas ou crie uma proposta para a contraparte.", [
-        id_field("loan_broker_id", "LoanBrokerID"), id_field("vault_id", "VaultID"), other,
+        id_field("loan_broker_id", "LoanBrokerID"), other,
         field("principal", "Valor do empréstimo (XRP)", "100"), field("payment_total", "Número de parcelas", "1"),
         field("payment_interval", "Intervalo entre parcelas (DIAS:HORAS:MINUTOS)", "01:00:00", placeholder="DD:HH:MM",
               hint="Define o vencimento se o número de parcelas for 1"),
