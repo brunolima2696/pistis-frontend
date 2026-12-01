@@ -7,15 +7,17 @@ PAGE = {
     "steps": [
         step("Verificar Pedidos", "Selecione um pedido pendente dirigido à sua conta.", [],
              ("list_requests", "Verificar pedidos")),
-        step("Emitir Credencial", "Selecione o pedido e confira os dados do solicitante.", [
+        step("Emitir Credencial", "Selecione o pedido e confira os dados do solicitante. A classe de risco é a do CredentialType, e os tetos vêm da metodologia publicada.", [
             field("request_id", "Pedido selecionado", readonly=True),
             field("request_subject", "Solicitante", readonly=True),
             field("request_role", "Papel do solicitante", readonly=True),
             field("request_type", "CredentialType solicitado", readonly=True),
-            field("expiration", "Data e hora de expiração (fuso local; obrigatória para Tomador)", input_type="datetime-local"),
-            field("risk_class", "Classe de risco (Tomador; vazio = do CredentialType)"),
-            field("recommended_limit", "Limite recomendado (XRP, Tomador)", "500"),
-            field("max_term_days", "Prazo máximo (dias, Tomador)", "360"),
+            field("expiration", "Data e hora de expiração (fuso local)", input_type="datetime-local",
+                  hint="Vazio = validade do tipo na metodologia (A: 90 dias, B: 60, C: 30, Depositante: 180); não pode excedê-la."),
+            field("recommended_limit", "Limite recomendado (XRP, Tomador)",
+                  hint="Vazio = teto da classe (A: 1.000, B: 500, C: 100 XRP); não pode excedê-lo."),
+            field("max_term_days", "Prazo máximo (dias, Tomador)",
+                  hint="Vazio = teto da classe (A: 360, B: 180, C: 90 dias); não pode excedê-lo."),
             field("assessment_date", "Data da avaliação (Tomador; vazio = hoje)", input_type="date"),
         ], ("list_requests", "Selecionar pedido"), ("issue_credential", "Emitir credencial")),
         step("Revogação", "Identifique a credencial que deseja revogar.",
