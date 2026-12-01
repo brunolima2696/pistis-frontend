@@ -53,7 +53,7 @@ def did_step(role):
     buttons = [("upload_did", "Upload DID"), ("did_set", "XRPL DIDSet"),
                ("consult_did", "Consultar DID"), ("download_did", "Baixar DID")]
     if role == "emissor-de-credenciais":
-        dialogs["upload_methodology"] = {"fields": [field("methodology_document", "Metodologia (JSON)", input_type="file")]}
+        dialogs["upload_methodology"] = {"fields": [field("methodology_document", "Catálogo de metodologia (JSON; vazio = catálogo do projeto)", input_type="file")]}
         buttons.append(("upload_methodology", "Publicar metodologia"))
     else:
         dialogs["consult_issuer"] = {"fields": [field("issuer", "Emissor para consultar DID e metodologia", source="issuer")]}
@@ -65,7 +65,7 @@ def did_step(role):
             "did_set": "Registra ou atualiza o DID desta conta no XRPL. Prefira informar a URI ipfs://<CID> do documento publicado.",
             "consult_did": "Consulta o DID da conta no ledger e exibe o documento referenciado no IPFS, sem alterar seu registro.",
             "download_did": f"Recupera o documento DID do IPFS e salva uma cópia em {downloads}",
-            "upload_methodology": "Publica o catálogo de metodologias do Emissor no IPFS e retorna seu CID, para referência no documento DID.",
+            "upload_methodology": "Publica no IPFS as regras de emissão de cada tipo e o catálogo que aponta para elas, e retorna o CID do catálogo, para referência no documento DID.",
             "consult_issuer": f"Consulta o DID do Emissor e o catálogo de metodologias referenciado no IPFS. Salva os arquivos em {downloads}",
         }[name]
     result = step("DID", "Escolha uma operação para preencher os campos e confirmar sua execução.", [],
