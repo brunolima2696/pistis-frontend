@@ -1,13 +1,13 @@
-from .forms import field, id_field, origination_step, step
+from .forms import credentials_step, field, id_field, origination_step, step, verifier_step
 
 PAGE = {
     "title": "Loan Broker",
-    "description": "Configure o ambiente de crédito e organize a originação dos empréstimos.",
+    "description": "Configure o ambiente de crédito, atue como Verificador das credenciais e organize a originação dos empréstimos.",
     "template": "loan_broker/index.html", "account": "Loan Broker",
     "steps": [
-        step("Política", "Edite o rules.json de Depositantes e Tomadores. Isso não altera domínios já criados.", [],
+        step("Política", "Edite o rules.json de Depositantes e Tomadores. Cada emissor listado é o emissor on-chain das Credentials, ou seja, o Verificador (o Loan Broker); os Emissores de Credenciais aceitos ficam na política do Verificador. Isso não altera domínios já criados.", [],
              ("save_rules", "Salvar regras"), widget="policy"),
-        step("Domínios", "Selecione as regras que cada domínio aceitará.", [],
+        step("Domínios", "Selecione as regras que cada domínio aceitará. Os pares listam o Verificador como emissor on-chain da Credential.", [],
              ("create_depositante_domain", "Criar domínio do Depositante"),
              ("create_tomador_domain", "Criar domínio do Tomador")),
         step("Vault", "Associe as duas políticas ao Vault privado.", [
@@ -21,11 +21,13 @@ PAGE = {
         step("Cobertura", "Gerencie a cobertura de primeiras perdas.", [
             id_field("loan_broker_id", "LoanBrokerID"), field("amount", "Cobertura (XRP)", "1000"),
         ], ("deposit_cover", "Depositar cobertura"), ("withdraw_cover", "Retirar cobertura")),
-        step("Subscrição", "Gere um desafio para o Tomador e verifique a VP recebida antes de propor o empréstimo.", [
+        verifier_step(),
+        credentials_step(),
+        step("Subscrição", "Gere um desafio para o Tomador e verifique a VP recebida antes de propor o empréstimo. A VP só é aceita se houver, no ledger, uma Credential do Verificador cujo recibo de atestação atesta exatamente a VC apresentada.", [
             field("tomador_address", "Tomador", source="tomador_address"), id_field("vault_id", "VaultID"),
         ], ("issue_challenge", "Gerar desafio"), ("list_presentations", "Verificações recebidas")),
         origination_step("loan_broker"),
-        step("Consulta", "Consulte um Vault ou um domínio no ledger. Para o domínio, são exibidos o proprietário e os pares Emissor/CredentialType aceitos; basta uma credencial válida compatível com um dos pares.", [
+        step("Consulta", "Consulte um Vault ou um domínio no ledger. Para o domínio, são exibidos o proprietário e os pares emissor on-chain (Verificador)/CredentialType aceitos; basta uma Credential válida compatível com um dos pares.", [
             id_field("vault_id", "VaultID"), field("domain_id", "DomainID"),
         ], ("consult_vault", "Consultar Vault"), ("consult_domain", "Consultar domínio")),
         step("Exclusão", "Exclua objetos somente após retirar liquidez, cobertura e obrigações.", [

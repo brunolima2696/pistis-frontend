@@ -2,12 +2,12 @@ from .forms import credential_steps, field, id_field, origination_step, step
 
 PAGE = {
     "title": "Tomador",
-    "description": "Solicite credenciais, origine empréstimos e acompanhe o pagamento.",
+    "description": "Solicite VCs ao Emissor, obtenha a Credential do Verificador, origine empréstimos e acompanhe o pagamento.",
     "template": "tomador/index.html", "account": "Tomador",
     "steps": [
         *credential_steps(),
-        step("Apresentar Credencial", "Decifra a VC da Credential, assina uma VP com o desafio do Loan Broker e a entrega a ele.", [
-            field("credential_id", "Credential (vazio = primeira com URI)"),
+        step("Apresentar Credencial", "Decifra a VC recebida do Emissor, assina uma VP com o desafio do Loan Broker e a entrega a ele. Na verificação, o Loan Broker confere também a Credential do Verificador cujo recibo atesta essa VC.", [
+            field("vc_id", "VC (urn:uuid; vazio = última VC recebida)"),
             field("challenge", "Desafio (vazio = último desafio aberto do Loan Broker)"),
             field("domain", "Domain (vazio = DID do Loan Broker)"),
         ], ("present_credential", "Apresentar credencial")),
