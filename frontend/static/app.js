@@ -131,8 +131,7 @@ function verifierNotice() {
   if (verifier === broker) return 'O Verificador usa a conta deste Loan Broker (' + verifier + '). Publique o DID dessa conta pela aba Verificador '
     + '(Publicar DID do Verificador), que inclui o serviço #politica. O Publicar DID da aba DID do Loan Broker gera um documento sem #politica '
     + 'e substitui o DID do Verificador no ledger.';
-  return 'O Verificador configurado (' + verifier + ') não é a conta deste Loan Broker (' + (broker || 'não configurada') + '). '
-    + 'As Credentials são criadas por essa conta, que deve constar como emissor nas regras dos domínios; os DIDs das duas contas são publicados separadamente.';
+  return '';
 }
 function setAutomatic(input, value, force = false) {
   const next = String(value ?? '');
@@ -208,7 +207,7 @@ function fillForms(forceSubject = null) {
   const notice = verifierNotice();
   document.querySelectorAll('[data-notice="verifier"]').forEach(item => {
     if (item.textContent !== notice) item.textContent = notice;
-    item.hidden = false;
+    item.hidden = !notice;
   });
   const editor = document.querySelector('[data-policy-editor]');
   if (editor && !editor.dataset.loaded) renderPolicyEditor(editor);
