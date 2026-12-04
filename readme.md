@@ -15,9 +15,9 @@ Implementação local da Prova de Conceito (PoC) do Pistis.
 
 Protótipo com Vault privado e políticas independentes para Depositantes e Tomadores. A extensão `PistisLending` associa `BorrowerDomainID` ao Vault, valida o credenciamento do Tomador em `LoanSet` e registra `CredentialIssuer` e `CredentialType` no Loan. 
 
-DIDs (`did:xrpl:777:<conta>`) identificam os participantes, e o documento DID fica inteiro no ledger, no campo `DIDDocument` (até 1024 bytes com o `PistisLending`). Os documentos maiores (metodologia, lista de status, política do Verificador, recibos) ficam com quem os publica, em `https://<papel>.<domínio>/poc-pistis/documentos/<digest>`, e o endereço termina no hash do conteúdo. O Emissor emite apenas a VC de resultado, assinada com Data Integrity `eddsa-jcs-2022` (W3C, Ed25519), cifrada para a chave X25519 do titular e entregue diretamente a ele, sem publicação nem transação no ledger; a VC cita as regras aplicadas em `relatedResource`; ele também a revoga, na sua lista de status (W3C Bitstring Status List) ancorada pelo DID. O Loan Broker atua como Verificador da rede: recebe a VC numa VP, confere provas, status, a própria política (pares Emissor–tipo aceitos), as regras citadas pela VC e os tetos delas e, então, cria a `Credential` XLS-70, cuja `URI` aponta para um recibo de atestação da VC. Revogar essa `Credential` (`CredentialDelete`) também cabe a ele, inclusive ao sincronizar com a lista de status do Emissor. Os Permissioned Domains listam o Verificador como emissor on-chain. Antes de propor o `LoanSet`, o Loan Broker exige do Tomador uma VP assinada sobre um desafio próprio e confere as provas, o status da VC, a `Credential` do Verificador no domínio do Vault e se o recibo atesta exatamente a VC apresentada. A avaliação de crédito em si é fictícia na PoC.
+DIDs (`did:xrpl:777:<conta>`) identificam os participantes, e o documento DID fica inteiro no ledger, no campo `DIDDocument` (até 1024 bytes com o `PistisLending`). Os documentos maiores (metodologia, lista de status, política do Verificador, recibos) ficam com quem os publica, em `https://<papel>.<domínio>/poc-pistis/documentos/<digest>`, e o endereço termina no hash do conteúdo. O Emissor emite apenas a VC de resultado, assinada com Data Integrity `eddsa-jcs-2022` (W3C, Ed25519), cifrada para a chave X25519 do titular e entregue diretamente a ele, sem publicação nem transação no ledger; a VC cita as regras aplicadas em `relatedResource`; ele também a revoga, na sua lista de status (W3C Bitstring Status List) ancorada pelo DID. O Verificador recebe a VC numa VP, confere provas, status, a própria política (pares Emissor–tipo aceitos), as regras citadas pela VC e os tetos delas e, então, cria a `Credential` XLS-70, cuja `URI` aponta para um recibo de atestação da VC. Revogar essa `Credential` (`CredentialDelete`) também cabe a ele, inclusive ao sincronizar com a lista de status do Emissor. Os Permissioned Domains listam o Verificador como emissor on-chain. Antes de propor o `LoanSet`, o Loan Broker exige do Tomador uma VP assinada sobre um desafio próprio e confere as provas, o status da VC, a `Credential` do Verificador no domínio do Vault e se o recibo atesta exatamente a VC apresentada. A avaliação de crédito em si é fictícia na PoC.
 
-A aplicação organiza cinco papéis: Loan Broker, Depositante, Tomador, Emissor de Credenciais e Verificador; na interface, o Verificador é operado na página do Loan Broker (abas **Verificador** e **Credenciais**). Pedidos de credencial, VCs, VPs e propostas circulam fora do ledger; atestação, aceite, depósitos e empréstimos são processados pelo ledger.
+A aplicação organiza cinco papéis, cada um com sua página na interface: Loan Broker, Depositante, Tomador, Emissor de Credenciais e Verificador. Pedidos de credencial, VCs, VPs e propostas circulam fora do ledger; atestação, aceite, depósitos e empréstimos são processados pelo ledger.
 
 ---
 
@@ -232,7 +232,7 @@ A página inicial permite escolher o papel. Todas as áreas oferecem **Atualizar
 
 | Página | Função |
 |---|---|
-| **Visão geral** | Acesso às áreas dos quatro papéis. |
+| **Visão geral** | Acesso às áreas dos cinco papéis. |
 | **Visão do Fluxo** | Exibe os quatro diagramas do fluxo pela interface. |
 | **Documentação** | Exibe o README do projeto. |
 
@@ -240,7 +240,7 @@ A página inicial permite escolher o papel. Todas as áreas oferecem **Atualizar
 
 **Publicar DID** gera o documento DID a partir da conta do papel (ou valida um JSON enviado) e o grava inteiro no ledger (`DIDSet`, campo `DIDDocument`, até 1024 bytes com o `PistisLending`; 256 no protocolo original). **Consultar DID** lê o objeto e o documento no ledger; **Baixar DID** salva uma cópia local e oferece download pelo navegador. **Consultar e baixar DID e metodologia do Emissor** baixa o catálogo do endereço do serviço de metodologia e confere o hash. Cada role possui um exemplo de documento DID em `data/<role>`.
 
-O documento gerado usa `@context` `["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"]` e um `verificationMethod` `#key-1` do tipo `Multikey`, com `publicKeyMultibase` = `z` + base58btc(`0xed01` + chave pública Ed25519 da conta), referenciado em `authentication` e `assertionMethod`. Depositante e Tomador têm também `#key-x25519` (prefixo `0xec01`) em `keyAgreement`; o Emissor, os `service` de metodologia e de lista de status (`#status-list`, após **Publicar lista de status**); o Verificador, o `service` `#politica`, que aponta para a política publicada na aba **Verificador** do Loan Broker. Na resolução, a aplicação confere que `#key-1` deriva o endereço da conta do DID.
+O documento gerado usa `@context` `["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"]` e um `verificationMethod` `#key-1` do tipo `Multikey`, com `publicKeyMultibase` = `z` + base58btc(`0xed01` + chave pública Ed25519 da conta), referenciado em `authentication` e `assertionMethod`. Depositante e Tomador têm também `#key-x25519` (prefixo `0xec01`) em `keyAgreement`; o Emissor, os `service` de metodologia e de lista de status (`#status-list`, após **Publicar lista de status**); o Verificador, o `service` `#politica`, que aponta para a política publicada na aba **Política** do Verificador. Na resolução, a aplicação confere que `#key-1` deriva o endereço da conta do DID.
 
 ## Loan Broker
 
@@ -254,8 +254,6 @@ Rota: `/poc-pistis/loan-broker`.
 | **Vault** | Criar o Vault privado com `DomainID`, `BorrowerDomainID` e limite em XRP. |
 | **Loan Broker** | Registrar o Loan Broker associado ao Vault e definir seu limite total de crédito. |
 | **Cobertura** | Depositar ou retirar cobertura de primeiras perdas. |
-| **Verificador** | Consultar e publicar a política do Verificador (pares Emissor/tipo atestados) e publicar e registrar o DID do Verificador, com o serviço `#politica`. Avisa se o Verificador usa a mesma conta do Loan Broker ou outra conta. |
-| **Credenciais** | Em **Pedidos de atestação**, verificar a VP selecionada e criar a `Credential` (`CredentialCreate`); em **Credentials emitidas**, revogar a selecionada (`CredentialDelete`); **Sincronizar com o Emissor** apaga as `Credential` de VCs revogadas ou expiradas; revogação manual por conta e tipo. |
 | **Subscrição** | **Gerar desafio** para o Tomador; em **Verificações recebidas**, listar as VPs recebidas e verificar a selecionada. |
 | **Originação** | Criar e assinar uma proposta; consultar propostas recebidas/enviadas, aceitar uma recebida ou descartar uma enviada. |
 | **Consulta** | Consultar os objetos Vault e Domain no ledger. |
@@ -268,9 +266,20 @@ Cada conta pode iniciar uma proposta pendente por vez. Não execute outras trans
 
 Salvar `rules.json` altera o catálogo local, não as regras dos domínios já criados.
 
-As abas **Verificador** e **Credenciais** chamam a API do papel `verificador` (`PISTIS_VERIFICADOR_API_URL`); no backend, `VERIFICADOR_ADDRESS` pode ser a própria conta do Loan Broker. Nesse caso, publique o DID da conta pela aba **Verificador** (com `#politica`), não pela aba **DID**, cujo documento não traz a política.
-
 A verificação da VP exige, todas: prova `eddsa-jcs-2022` da VP pela chave de `authentication` do DID do Tomador; desafio emitido por este Loan Broker, não usado e não expirado (é consumido); `domain` igual ao DID do Loan Broker; prova da VC pela `assertionMethod` do DID do Emissor; `credentialSubject.id` igual ao `holder`; `validFrom ≤ agora ≤ validUntil`; status da VC na lista do Emissor; `Credential` aceita e não expirada no ledger, emitida por um Verificador aceito pelo domínio `BorrowerDomainID` do Vault, com o mesmo titular e `CredentialType`, cujo recibo de atestação atesta exatamente a VC apresentada. Criar ou aceitar proposta é recusado sem verificação válida recente do Tomador, ou se o principal exceder `recommendedLimit` ou o prazo (parcelas × intervalo) exceder `maxTermDays`.
+
+## Verificador
+
+Rota: `/poc-pistis/verificador`.
+
+| Tela | Operações |
+|---|---|
+| **DID** | Publicar e registrar o DID do Verificador, com o serviço `#politica`; consultar e baixar DIDs e a metodologia do Emissor. Avisa se o Verificador usa a mesma conta do Loan Broker. |
+| **Política** | Consultar e publicar a política do Verificador (pares Emissor/tipo atestados). |
+| **Credenciais** | Em **Pedidos de atestação**, verificar a VP selecionada e criar a `Credential` (`CredentialCreate`); em **Credentials emitidas**, revogar a selecionada (`CredentialDelete`); **Sincronizar com o Emissor** apaga as `Credential` de VCs revogadas ou expiradas; revogação manual por conta e tipo. |
+| **Logs** | Carregar os registros das operações deste papel na interface. |
+
+A página chama a API do papel `verificador` (`PISTIS_VERIFICADOR_API_URL`). O Verificador deve ter conta própria (`VERIFICADOR_SEED`): com a conta do Loan Broker, quem origina também atesta as credenciais, e o **Publicar DID** da página do Loan Broker substitui o DID do Verificador por um documento sem `#politica`.
 
 ## Depositante
 
@@ -280,8 +289,8 @@ Rota: `/poc-pistis/depositante`.
 |---|---|
 | **DID** | Publicar e registrar seu DID; consultar e baixar DIDs e a metodologia do Emissor. |
 | **Solicitar VC** | Selecionar o tipo e pedir a VC ao Emissor de Credenciais; opcionalmente anexar uma VP JSON. |
-| **VCs recebidas** | Listar as VCs entregues pelo Emissor; **Solicitar atestação ao Loan Broker** apresenta a selecionada ao Verificador, e **Baixar VC cifrada** recupera o envelope sem decifrá-lo. |
-| **Credenciais Pendentes** | Listar as `Credential` criadas pelo Verificador (Loan Broker) para a conta, ainda não aceitas e não expiradas, com a URI do recibo de atestação; selecionar e aceitar uma delas. |
+| **VCs recebidas** | Listar as VCs entregues pelo Emissor; **Solicitar atestação ao Verificador** apresenta a selecionada a ele, e **Baixar VC cifrada** recupera o envelope sem decifrá-lo. |
+| **Credenciais Pendentes** | Listar as `Credential` criadas pelo Verificador para a conta, ainda não aceitas e não expiradas, com a URI do recibo de atestação; selecionar e aceitar uma delas. |
 | **Verificar Credenciais** | Listar as `Credential` aceitas e não expiradas, com a URI do recibo de atestação. |
 | **Depósito** | Informar `VaultID` e valor em XRP; submeter `VaultDeposit`. |
 | **Saque** | Informar `VaultID` e valor em XRP; submeter `VaultWithdraw`. |
@@ -300,8 +309,8 @@ Rota: `/poc-pistis/tomador`.
 |---|---|
 | **DID** | Publicar e registrar seu DID; consultar e baixar DIDs e a metodologia do Emissor. |
 | **Solicitar VC** | Selecionar o tipo e pedir a VC ao Emissor de Credenciais; opcionalmente anexar uma VP JSON. |
-| **VCs recebidas** | Listar as VCs entregues pelo Emissor; **Solicitar atestação ao Loan Broker** apresenta a selecionada ao Verificador, e **Baixar VC cifrada** recupera o envelope sem decifrá-lo. |
-| **Credenciais Pendentes** | Listar as `Credential` criadas pelo Verificador (Loan Broker) para a conta, ainda não aceitas e não expiradas, com a URI do recibo de atestação; selecionar e aceitar uma delas. |
+| **VCs recebidas** | Listar as VCs entregues pelo Emissor; **Solicitar atestação ao Verificador** apresenta a selecionada a ele, e **Baixar VC cifrada** recupera o envelope sem decifrá-lo. |
+| **Credenciais Pendentes** | Listar as `Credential` criadas pelo Verificador para a conta, ainda não aceitas e não expiradas, com a URI do recibo de atestação; selecionar e aceitar uma delas. |
 | **Verificar Credenciais** | Listar as `Credential` aceitas e não expiradas, com a URI do recibo de atestação. |
 | **Apresentar Credencial** | Decifrar a VC recebida do Emissor (`vc_id`; vazio = a mais recente) com a chave X25519, montar a VP com o desafio do Loan Broker (`domain` = DID do Loan Broker), assiná-la e entregá-la. O Loan Broker confere a `Credential` do Verificador que atesta essa VC. |
 | **Originação** | Criar proposta para o Loan Broker ou consultar e aceitar uma proposta recebida; descartar uma proposta enviada. |
@@ -328,7 +337,7 @@ Rota: `/poc-pistis/emissor-de-credenciais`.
 | **DID** | Publicar a metodologia, a lista de status e o DID (no ledger), consultar e baixar DIDs. |
 | **Verificar Pedidos** | Listar pedidos pendentes destinados à conta do Emissor; selecionar um, consultar a VP ao lado, usar **Baixar VP** ou usar o pedido na emissão. |
 | **Emitir VC** | Conferir o pedido selecionado, informar a expiração e, para Tomador, a avaliação fictícia (limite recomendado em XRP, prazo máximo, data); emitir a VC e entregá-la ao titular, sem transação no ledger. |
-| **Revogar VC** | Selecionar uma VC emitida, ou informar papel, conta e tipo, e revogá-la na lista de status (o DID do Emissor é republicado). A `Credential` correspondente é apagada pelo Loan Broker (Verificador) ao sincronizar. |
+| **Revogar VC** | Selecionar uma VC emitida, ou informar papel, conta e tipo, e revogá-la na lista de status (o DID do Emissor é republicado). A `Credential` correspondente é apagada pelo Verificador ao sincronizar. |
 | **Consulta** | Filtrar por Depositante ou Tomador e listar as VCs emitidas com situação (ativa, revogada, expirada), validade, URI e índice na lista de status; revogar a selecionada. |
 | **Logs** | Carregar os registros das operações deste papel na interface. |
 
@@ -339,7 +348,7 @@ Rota: `/poc-pistis/emissor-de-credenciais`.
 
 Ao emitir, a aplicação gera a VC de resultado: `PistisCreditEligibilityCredential` para o Tomador (`credentialSubject` com `id`, `credentialType`, `riskClass`, `recommendedLimit` em XRP, `maxTermDays` e `assessmentDate`, mais `relatedResource` com o endereço e o hash das regras do tipo) ou `PistisDepositorCredential` para o Depositante (só `credentialType`); `validUntil` será a `Expiration` da `Credential` criada pelo Verificador. A VC é assinada com Data Integrity `eddsa-jcs-2022` (JCS, RFC 8785; SHA-256; Ed25519; `proofValue` em multibase base58btc), pela `assertionMethod` `#key-1` do Emissor, e cifrada com sealed box da libsodium (X25519-XSalsa20-Poly1305) para a chave `keyAgreement` do titular. O envelope `{"type": "PistisEncryptedVC", "version": 3, ...}` não é publicado: vai direto para o registro de VCs recebidas do titular. A `URI` da `Credential` aponta para o recibo de atestação do Verificador, não para a VC. A implementação reproduz o vetor de teste `eddsa-jcs-2022` da recomendação W3C (`tests/unit`).
 
-O pedido de credencial é local e a emissão não cria objeto no ledger: o titular apresenta a VC ao Loan Broker (Verificador), que cria a `Credential`, e depois a aceita. A expiração é escolhida por data e hora no fuso local do navegador e convertida automaticamente; vazia, vale a validade do tipo na metodologia.
+O pedido de credencial é local e a emissão não cria objeto no ledger: o titular apresenta a VC ao Verificador, que cria a `Credential`, e depois a aceita. A expiração é escolhida por data e hora no fuso local do navegador e convertida automaticamente; vazia, vale a validade do tipo na metodologia.
 
 [⬆ Voltar ao topo](#topo)
 
@@ -372,7 +381,7 @@ Com o XRPL saudável (`make status`), as contas dos cinco papéis financiadas (`
 
 1.3. **Depositante e Tomador → DID:** cada papel usa **Publicar DID** sem arquivo (o DID é gerado com a chave da conta e a chave X25519 do `.env`).
 
-1.4. **Loan Broker → Verificador:** **Publicar política** e, em seguida, **Publicar DID do Verificador** (o DID traz o serviço `#politica`). Se o Verificador usa a conta do Loan Broker, não use o **Publicar DID** da aba **DID**.
+1.4. **Verificador → Política → Publicar política** e, em seguida, **Verificador → DID → Publicar DID** (o DID traz o serviço `#politica`).
 
 1.5. **Depositante e Tomador → DID:** clique em **Consultar e baixar DID e metodologia do Emissor** para conferir o catálogo de metodologias do Emissor.
 
@@ -394,9 +403,9 @@ Com o XRPL saudável (`make status`), as contas dos cinco papéis financiadas (`
 
 3.3. **Emissor → Verificar Pedidos:** selecione o pedido do Depositante. Use o pedido na emissão e, em **Emitir VC**, defina expiração e emita. A aplicação entrega a VC de resultado cifrada ao Depositante, sem publicação.
 
-3.4. **Depositante → VCs recebidas:** selecione a VC e use **Solicitar atestação ao Loan Broker** (ou **Baixar VC cifrada**, para salvá-la em `data/depositante/download`).
+3.4. **Depositante → VCs recebidas:** selecione a VC e use **Solicitar atestação ao Verificador** (ou **Baixar VC cifrada**, para salvá-la em `data/depositante/download`).
 
-3.5. **Loan Broker → Credenciais → Pedidos de atestação:** selecione a apresentação e use **Verificar e criar Credential**.
+3.5. **Verificador → Credenciais → Pedidos de atestação:** selecione a apresentação e use **Verificar e criar Credential**.
 
 3.6. **Depositante → Credenciais Pendentes:** selecione e aceite a `Credential`; confira-a em **Verificar Credenciais**.
 
@@ -410,7 +419,7 @@ Com o XRPL saudável (`make status`), as contas dos cinco papéis financiadas (`
 
 4.3. **Emissor → Verificar Pedidos:** selecione o pedido do Tomador. Use o pedido na emissão e, em **Emitir VC**, defina a expiração e a avaliação (vazio = tetos da classe na metodologia) e emita. A aplicação entrega a VC de resultado cifrada ao Tomador, sem publicação.
 
-4.4. **Tomador → VCs recebidas:** selecione a VC e use **Solicitar atestação ao Loan Broker**; em **Loan Broker → Credenciais → Pedidos de atestação**, verifique e crie a `Credential`; em **Tomador → Credenciais Pendentes**, aceite-a.
+4.4. **Tomador → VCs recebidas:** selecione a VC e use **Solicitar atestação ao Verificador**; em **Verificador → Credenciais → Pedidos de atestação**, verifique e crie a `Credential`; em **Tomador → Credenciais Pendentes**, aceite-a.
 
 4.5. **Loan Broker → Subscrição → Gerar desafio.** Em seguida, **Tomador → Apresentar Credencial** (campos vazios usam a VC mais recente e o último desafio aberto). Por fim, **Loan Broker → Subscrição → Verificações recebidas**: selecione a VP e verifique.
 
@@ -429,7 +438,7 @@ Aguarde `tesSUCCESS` nas transações. Pedidos e preparação de propostas são 
 
 Para testar a outra direção, o **Tomador** cria a proposta e o **Loan Broker** a consulta e aceita; o aceite também exige a verificação da VP. O pagamento continua sendo responsabilidade do Tomador.
 
-Para revogar, use **Emissor → Revogar VC** (ou **Consulta**) e, depois, **Loan Broker → Credenciais → Sincronizar com o Emissor**, que apaga a `Credential` da VC revogada; **Revogar Credential** apaga uma `Credential` diretamente. Sem ela, o ledger recusa novos `LoanSet` do Tomador; empréstimos em curso não mudam.
+Para revogar, use **Emissor → Revogar VC** (ou **Consulta**) e, depois, **Verificador → Credenciais → Sincronizar com o Emissor**, que apaga a `Credential` da VC revogada; **Revogar Credential** apaga uma `Credential` diretamente. Sem ela, o ledger recusa novos `LoanSet` do Tomador; empréstimos em curso não mudam.
 
 
 [⬆ Voltar ao topo](#topo)

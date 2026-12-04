@@ -2,11 +2,12 @@ sequenceDiagram
     autonumber
     participant T as Tomador
     participant E as Emissor de Credenciais
-    participant LB as Loan Broker (Verificador)
+    participant V as Verificador
+    participant LB as Loan Broker
     participant APP as Aplicação Pistis
     participant XRPL as XRP Ledger local
 
-    Note over T,XRPL: Vault com BorrowerDomainID (emissor on-chain = Loan Broker como Verificador), cobertura e liquidez disponíveis
+    Note over T,XRPL: Vault com BorrowerDomainID (emissor on-chain = Verificador), cobertura e liquidez disponíveis
     Note over T,APP: Identidade configurada conforme a configuração de identidade
     T->>APP: Consultar Vault — informar VaultID
     APP->>XRPL: Consultar Vault e domínios associados
@@ -30,12 +31,12 @@ sequenceDiagram
         APP->>XRPL: DIDSet do Emissor (DIDDocument com o endereço da nova lista)
     end
 
-    T->>APP: VCs recebidas — solicitar atestação ao Loan Broker (VC escolhida)
+    T->>APP: VCs recebidas — solicitar atestação ao Verificador (VC escolhida)
     APP->>APP: Desafio do Verificador para o Tomador
     APP->>APP: Ler o envelope cifrado do registro do titular
     APP->>APP: Decifrar VC e montar VP assinada (authentication, challenge e domain do Verificador)
-    APP-->>LB: Entregar VP na caixa do Verificador
-    LB->>APP: Credenciais — Pedidos de atestação: verificar e criar Credential
+    APP-->>V: Entregar VP na caixa do Verificador
+    V->>APP: Credenciais — Pedidos de atestação: verificar e criar Credential
     APP->>XRPL: Resolver DIDs do Tomador e do Emissor (DIDDocument)
     APP->>APP: Baixar lista de status e metodologia dos endereços do DID do Emissor e conferir os hashes
     APP->>APP: Verificar VP, challenge (consumido), prova da VC, validade e bit de revogação
@@ -103,7 +104,7 @@ sequenceDiagram
         APP->>APP: Ligar o bit da VC na lista de status
         APP->>APP: Publicar a nova lista
         APP->>XRPL: DIDSet do Emissor (DIDDocument)
-        LB->>APP: Credenciais — Sincronizar com o Emissor
+        V->>APP: Credenciais — Sincronizar com o Emissor
         APP->>XRPL: Resolver DID do Emissor
         APP->>APP: Baixar a lista de status atual e conferir o hash
         APP->>XRPL: CredentialDelete pelo Verificador (VC revogada ou expirada)

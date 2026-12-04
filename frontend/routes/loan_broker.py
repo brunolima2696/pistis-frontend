@@ -1,11 +1,11 @@
-from .forms import credentials_step, field, id_field, origination_step, step, verifier_step
+from .forms import field, id_field, origination_step, step
 
 PAGE = {
     "title": "Loan Broker",
-    "description": "Configure o ambiente de crédito, atue como Verificador das credenciais e organize a originação dos empréstimos.",
+    "description": "Configure o ambiente de crédito e organize a originação dos empréstimos.",
     "template": "loan_broker/index.html", "account": "Loan Broker",
     "steps": [
-        step("Política", "Edite o rules.json de Depositantes e Tomadores. Cada emissor listado é o emissor on-chain das Credentials, ou seja, o Verificador (o Loan Broker); os Emissores de Credenciais aceitos ficam na política do Verificador. Isso não altera domínios já criados.", [],
+        step("Política", "Edite o rules.json de Depositantes e Tomadores. Cada emissor listado é o emissor on-chain das Credentials, ou seja, o Verificador; os Emissores de Credenciais aceitos ficam na política do Verificador. Isso não altera domínios já criados.", [],
              ("save_rules", "Salvar regras"), widget="policy"),
         step("Domínios", "Selecione as regras que cada domínio aceitará. Os pares listam o Verificador como emissor on-chain da Credential.", [],
              ("create_depositante_domain", "Criar domínio do Depositante"),
@@ -21,8 +21,6 @@ PAGE = {
         step("Cobertura", "Gerencie a cobertura de primeiras perdas.", [
             id_field("loan_broker_id", "LoanBrokerID"), field("amount", "Cobertura (XRP)", "1000"),
         ], ("deposit_cover", "Depositar cobertura"), ("withdraw_cover", "Retirar cobertura")),
-        verifier_step(),
-        credentials_step(),
         step("Subscrição", "Gere um desafio para o Tomador e verifique a VP recebida antes de propor o empréstimo. A VP só é aceita se houver, no ledger, uma Credential do Verificador cujo recibo de atestação atesta exatamente a VC apresentada.", [
             field("tomador_address", "Tomador", source="tomador_address"), id_field("vault_id", "VaultID"),
         ], ("issue_challenge", "Gerar desafio"), ("list_presentations", "Verificações recebidas")),
