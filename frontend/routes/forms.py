@@ -48,10 +48,6 @@ def did_dialogs(role, buttons):
     fields = {
         "upload_did": [field("did_document", "Documento DID (JSON, opcional)", input_type="file",
                              hint="Vazio = gerar a partir da conta Ed25519 deste papel.")],
-        "did_set": [field("uri", "URI · ipfs://<CID>", source="did_uri"),
-                    field("data", "Data (opcional, texto UTF-8)"),
-                    field("did_document_text", "DIDDocument (opcional, conteúdo UTF-8)",
-                          hint="Prefira manter o documento completo no IPFS e registrar apenas a URI.")],
         "consult_did": [field("account", "Conta para consulta (vazio = conta deste papel)")],
         "download_did": [field("account", "Conta para download (vazio = conta deste papel)")],
         "upload_methodology": [field("methodology_document", "Catálogo de metodologia (JSON; vazio = catálogo do projeto)", input_type="file")],
@@ -59,25 +55,22 @@ def did_dialogs(role, buttons):
         "consult_issuer": [field("issuer", "Emissor para consultar DID e metodologia", source="issuer")],
     }
     descriptions = {
-        "upload_did": "Gera o documento DID (Multikey Ed25519 da conta; X25519 em keyAgreement para titulares; metodologia e lista de status para o Emissor), ou valida o JSON enviado, e o publica no IPFS. O registro no ledger é feito separadamente por XRPL DIDSet.",
-        "did_set": "Registra ou atualiza o DID desta conta no XRPL. Prefira informar a URI ipfs://<CID> do documento publicado.",
-        "consult_did": "Consulta o DID da conta no ledger e exibe o documento referenciado no IPFS, sem alterar seu registro.",
-        "download_did": f"Recupera o documento DID do IPFS e salva uma cópia em {downloads}",
-        "upload_methodology": "Publica no IPFS as regras de emissão de cada tipo e o catálogo que aponta para elas, e retorna o CID do catálogo, para referência no documento DID.",
-        "publish_status_list": "Publica no IPFS a lista de status (W3C Bitstring Status List) assinada pelo Emissor, onde as VCs emitidas são revogadas. Se o Emissor já tem DID no ledger, o documento é republicado com o serviço #status-list apontando para a nova lista e registrado por DIDSet automaticamente; se ainda não tem, faça depois Upload DID e XRPL DIDSet. Necessário antes da primeira emissão.",
-        "consult_issuer": f"Consulta o DID do Emissor e o catálogo de metodologias referenciado no IPFS. Salva os arquivos em {downloads}",
+        "upload_did": "Gera o documento DID (Multikey Ed25519 da conta; X25519 em keyAgreement para titulares; metodologia e lista de status para o Emissor), ou valida o JSON enviado, e o grava inteiro no ledger (DIDSet, campo DIDDocument, até 1024 bytes).",
+        "consult_did": "Consulta o DID da conta no ledger e exibe o documento gravado nele, sem alterar seu registro.",
+        "download_did": f"Lê o documento DID no ledger e salva uma cópia em {downloads}",
+        "upload_methodology": "Publica as regras de emissão de cada tipo e o catálogo que aponta para elas, em endereços que terminam no hash do conteúdo. Publique o DID do Emissor depois, para ele apontar para o catálogo.",
+        "publish_status_list": "Publica a lista de status (W3C Bitstring Status List) assinada pelo Emissor, onde as VCs emitidas são revogadas. Se o Emissor já tem DID no ledger, o DID é atualizado (DIDSet) para apontar para a nova lista; se ainda não tem, publique o DID depois. Necessário antes da primeira emissão.",
+        "consult_issuer": f"Consulta o DID do Emissor no ledger e baixa o catálogo de metodologias que ele referencia, conferindo o hash. Salva os arquivos em {downloads}",
     }
     if role == "verificador":
         descriptions.update(
-            upload_did="Gera o documento DID da conta do Verificador (Multikey Ed25519, que assina os recibos de atestação) com o serviço #politica, que aponta para a política publicada, e o publica no IPFS. Publique a política antes. O registro no ledger é feito por XRPL DIDSet do Verificador.",
-            did_set="Registra ou atualiza o DID da conta do Verificador no XRPL. Prefira informar a URI ipfs://<CID> do documento publicado por Upload DID do Verificador.",
-            consult_did="Consulta o DID no ledger (vazio = conta do Verificador) e exibe o documento referenciado no IPFS, sem alterar seu registro.")
+            upload_did="Gera o documento DID da conta do Verificador (Multikey Ed25519, que assina os recibos de atestação) com o serviço #politica, que aponta para a política publicada, e o grava no ledger (DIDSet). Publique a política antes.",
+            consult_did="Consulta o DID no ledger (vazio = conta do Verificador) e exibe o documento gravado nele, sem alterar seu registro.")
     return {name: {"title": label, "description": descriptions[name], "fields": fields[name]} for name, label in buttons}
 
 
 def did_step(role):
-    buttons = [("upload_did", "Upload DID"), ("did_set", "XRPL DIDSet"),
-               ("consult_did", "Consultar DID"), ("download_did", "Baixar DID")]
+    buttons = [("upload_did", "Publicar DID"), ("consult_did", "Consultar DID"), ("download_did", "Baixar DID")]
     if role == "emissor-de-credenciais":
         buttons += [("upload_methodology", "Publicar metodologia"), ("publish_status_list", "Publicar lista de status")]
     else:
@@ -90,9 +83,8 @@ def did_step(role):
 
 def verifier_step():
     """Loan Broker acting as the network's Verifier: its policy and its DID (with the #politica service)."""
-    dids = [("upload_did", "Upload DID do Verificador"), ("did_set", "XRPL DIDSet do Verificador"),
-            ("consult_did", "Consultar DID do Verificador")]
-    result = step("Verificador", "O Loan Broker atua como Verificador: confere as VCs apresentadas e cria as Credentials no ledger. A política lista os pares Emissor de Credenciais/CredentialType que ele atesta. Publique a política e, em seguida, o DID do Verificador (Upload DID e XRPL DIDSet), que deve conter o serviço #politica.", [],
+    dids = [("upload_did", "Publicar DID do Verificador"), ("consult_did", "Consultar DID do Verificador")]
+    result = step("Verificador", "O Loan Broker atua como Verificador: confere as VCs apresentadas e cria as Credentials no ledger. A política lista os pares Emissor de Credenciais/CredentialType que ele atesta. Publique a política e, em seguida, o DID do Verificador (Publicar DID do Verificador), que contém o serviço #politica.", [],
                   ("consult_policy", "Consultar política"), ("publish_policy", "Publicar política"), *dids,
                   role="verificador", notice="verifier")
     result["dialogs"] = did_dialogs("verificador", dids)
