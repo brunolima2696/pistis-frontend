@@ -448,12 +448,12 @@ function holderRole(role) {
 }
 function resultMessage(operation, data) {
   if (operation === 'issue_credential') {
-    return 'VC emitida e entregue ao titular, sem transação no ledger. A Credential é criada pelo Loan Broker (Verificador) depois que o titular apresentar a VC.'
+    return 'VC emitida e entregue ao titular, sem transação no ledger. O registro da credencial no ledger é feito pelo Loan Broker (Verificador) depois que o titular apresentar a VC.'
       + (data.revoked_previous?.length ? ' VCs anteriores do titular revogadas: ' + data.revoked_previous.length + '.' : '');
   }
   if (operation === 'revoke_credential') {
     return 'VC revogada na lista de status.' + (data.did_updated ? ' DID do Emissor atualizado no ledger.' : ' O DID do Emissor não foi atualizado no ledger.')
-      + ' A Credential é apagada pelo Loan Broker (Verificador) ao sincronizar com o Emissor.';
+      + ' O registro da credencial no ledger é apagado pelo Loan Broker (Verificador) ao sincronizar com o Emissor.';
   }
   if (operation === 'publish_status_list') {
     return data.did_updated ? 'Lista de status publicada e DID do Emissor atualizado no ledger.'

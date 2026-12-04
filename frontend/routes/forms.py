@@ -18,13 +18,13 @@ def id_field(key, label):
 
 def credential_fields():
     return [field("issuer", "Emissor de Credenciais", source="issuer"),
-            field("credential_type", "CredentialType", source="credential_type")]
+            field("credential_type", "Tipo de credencial", source="credential_type")]
 
 
 def subject_fields():
     return [field("subject_role", "Papel do titular", options=[("depositante", "Depositante"), ("tomador", "Tomador")]),
             field("subject_address", "Conta do titular", source="subject_address"),
-            field("credential_type", "CredentialType", hint="Vazio = qualquer tipo.")]
+            field("credential_type", "Tipo de credencial", hint="Vazio = qualquer tipo.")]
 
 
 def credential_steps():
@@ -84,7 +84,7 @@ def did_step(role):
 def verifier_step():
     """Loan Broker acting as the network's Verifier: its policy and its DID (with the #politica service)."""
     dids = [("upload_did", "Publicar DID do Verificador"), ("consult_did", "Consultar DID do Verificador")]
-    result = step("Verificador", "O Loan Broker atua como Verificador: confere as VCs apresentadas e cria as Credentials no ledger. A política lista os pares Emissor de Credenciais/CredentialType que ele atesta. Publique a política e, em seguida, o DID do Verificador (Publicar DID do Verificador), que contém o serviço #politica.", [],
+    result = step("Verificador", "O Loan Broker atua como Verificador: confere as VCs apresentadas e cria as Credentials no ledger. A política lista os pares Emissor de Credenciais/tipo de credencial que ele atesta. Publique a política e, em seguida, o DID do Verificador (Publicar DID do Verificador), que contém o serviço #politica.", [],
                   ("consult_policy", "Consultar política"), ("publish_policy", "Publicar política"), *dids,
                   role="verificador", notice="verifier")
     result["dialogs"] = did_dialogs("verificador", dids)
