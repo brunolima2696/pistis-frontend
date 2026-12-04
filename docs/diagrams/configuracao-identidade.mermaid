@@ -21,7 +21,7 @@ sequenceDiagram
     APP->>XRPL: DIDSet assinado pelo Emissor (DIDDocument = documento completo)
     XRPL-->>APP: Registro do DID confirmado
 
-    V->>APP: Verificador — Publicar política (pares Emissor/CredentialType aceitos)
+    V->>APP: Verificador — Publicar política (pares Emissor/tipo de credencial aceitos)
     APP->>APP: Publicar politica.json em /poc-pistis/documentos/<digest> do Verificador
     V->>APP: Verificador — Publicar DID do Verificador (sem arquivo: gerar)
     APP->>APP: Gerar DID: #35;key-1 Ed25519 da conta (assina os recibos de atestação) e #35;politica
