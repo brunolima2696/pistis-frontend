@@ -1,12 +1,12 @@
 # Interface Pistis
 
-HTML, CSS, JavaScript e definições das telas ficam nesta pasta. O build gera um site estático em `frontend/dist/`, sem importar a aplicação, acessar XRPL/IPFS ou copiar seeds, estado e arquivos de `data/`.
+HTML, CSS, JavaScript e definições das telas ficam nesta pasta. O build gera um site estático em `frontend/dist/`, sem importar a aplicação, acessar o XRPL ou copiar seeds, estado e arquivos de `data/`.
 
 ## Configuração
 
 Copie `frontend/.env.example` para `frontend/.env`. Configure `PISTIS_API_URL` com a origem HTTPS de uma API única ou gateway, sem `/poc-pistis/api`. Se houver uma API por papel, configure as cinco variáveis `PISTIS_*_API_URL`; elas prevalecem sobre a URL comum. A do Verificador (`PISTIS_VERIFICADOR_API_URL`) é usada pelas abas **Verificador** e **Credenciais** da página do Loan Broker, que atua como Verificador da rede.
 
-Essas URLs são públicas e incluídas no JavaScript durante o build. Não coloque seeds, chaves ou tokens nesse arquivo. O frontend não recebe endereços RPC nem a API administrativa do IPFS. Mudar uma variável exige novo build/deploy.
+Essas URLs são públicas e incluídas no JavaScript durante o build. Não coloque seeds, chaves ou tokens nesse arquivo. O frontend não recebe endereços RPC. Mudar uma variável exige novo build/deploy.
 
 ## Netlify
 
@@ -15,7 +15,7 @@ Essas URLs são públicas e incluídas no JavaScript durante o build. Não coloq
 3. Execute o deploy. A interface fica em `/poc-pistis/`.
 4. Configure cada API para aceitar o domínio da interface, conforme abaixo. Para previews, autorize a origem exata; não use curingas.
 
-Nenhum serviço Python, nó XRPL ou Kubo é iniciado pelo build do frontend.
+Nenhum serviço Python ou nó XRPL é iniciado pelo build do frontend.
 
 ## API externa
 
@@ -35,7 +35,7 @@ No backend, `PISTIS_CORS_ORIGINS` lista as origens aceitas pelo navegador (hoje 
 
 A API da demo é aberta: o CORS impede que outro site a use pelo navegador, mas não autentica quem chama. Se o backend definir `PISTIS_API_TOKEN`, toda chamada passa a exigir `Authorization: Bearer <token>`, o que este frontend ainda não envia.
 
-RPC, IPFS, chaves, comunicação entre papéis e volumes ficam exclusivamente no backend.
+RPC, chaves, documentos publicados, comunicação entre papéis e volumes ficam exclusivamente no backend.
 
 ## Conferência local
 

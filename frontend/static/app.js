@@ -58,8 +58,6 @@ function apiUrl(role, path) {
 // role's API (data-role="verificador" on the Loan Broker page).
 const pageRole = document.querySelector('form[data-role]')?.dataset.role;
 let context = null;
-// DID URIs of other roles' forms (the Verifier's): the page's context does not carry them in service mode.
-const roleDidUris = {};
 let busy = false;
 let refreshing = null;
 
@@ -117,16 +115,6 @@ function openDidOperation(operation) {
   });
   fillForms();
   (form.querySelector('input, select, textarea') || form.querySelector('button'))?.focus();
-  if (form.dataset.role !== pageRole && form.elements.namedItem('uri')) loadRoleDidUri(form.dataset.role);
-}
-async function loadRoleDidUri(role) {
-  // That role's own service knows its DID URI, also after a reload of this page.
-  if (context?.did_uris?.[role]) return;
-  try {
-    const response = await fetch(apiUrl(role, '/context?role=' + encodeURIComponent(role)), {cache: 'no-store'});
-    const data = await response.json();
-    if (response.ok && data.did_uris?.[role]) { roleDidUris[role] = data.did_uris[role]; fillForms(); }
-  } catch (error) { /* keep the URI of this session's Upload DID */ }
 }
 function roleOf(form) {
   return form.elements.namedItem('subject_role')?.value || pageRole;
@@ -141,8 +129,8 @@ function verifierNotice() {
   if (!verifier) return 'Conta do Verificador não informada a este serviço (VERIFICADOR_ADDRESS no serviço do Loan Broker, ou VERIFICADOR_SEED no processo único); '
     + 'não é possível conferir se é a conta do Loan Broker. No processo único, sem VERIFICADOR_SEED, as abas Verificador e Credenciais não funcionam.';
   if (verifier === broker) return 'O Verificador usa a conta deste Loan Broker (' + verifier + '). Publique o DID dessa conta pela aba Verificador '
-    + '(Upload DID e XRPL DIDSet do Verificador), que inclui o serviço #politica. O Upload DID da aba DID do Loan Broker gera um documento sem #politica; '
-    + 'registrado, ele substitui o DID do Verificador.';
+    + '(Publicar DID do Verificador), que inclui o serviço #politica. O Publicar DID da aba DID do Loan Broker gera um documento sem #politica '
+    + 'e substitui o DID do Verificador no ledger.';
   return 'O Verificador configurado (' + verifier + ') não é a conta deste Loan Broker (' + (broker || 'não configurada') + '). '
     + 'As Credentials são criadas por essa conta, que deve constar como emissor nas regras dos domínios; os DIDs das duas contas são publicados separadamente.';
 }
@@ -185,7 +173,6 @@ function fillForms(forceSubject = null) {
       const source = input.dataset.source;
       let value;
       if (source.startsWith('state.')) value = context.state[source.slice(6)];
-      else if (source === 'did_uri') value = context.did_uris?.[form.dataset.role] || roleDidUris[form.dataset.role];
       else if (source === 'issuer') value = context.accounts['emissor-de-credenciais'];
       else if (source === 'tomador_address') value = context.accounts.tomador;
       else if (source === 'broker_address') value = context.accounts['loan-broker'];
@@ -262,20 +249,20 @@ function renderAccountIdentity(info) {
     details.append(element('dt', label), element('dd', value || 'Não publicado'));
   }
   entry('DID no ledger', info.did_status === 'Registrado' ? info.did : info.did_status);
-  entry('URI do documento DID · IPFS', info.did_uri);
-  if (pageRole === 'emissor-de-credenciais') entry('URI da metodologia · IPFS', info.methodology_uri);
+  entry('Documento DID no ledger', info.did_document_bytes ? info.did_document_bytes + ' bytes (campo DIDDocument)' : '');
+  if (pageRole === 'emissor-de-credenciais') entry('Metodologia', info.methodology_uri);
   if (pageRole === 'loan-broker') {
     const verifier = context.accounts.verificador;
     entry('Conta do Verificador', !verifier ? 'Não configurada' : verifier + (verifier === context.accounts['loan-broker']
       ? ' (mesma conta do Loan Broker)' : ' (conta diferente do Loan Broker)'));
   }
   if (['depositante', 'tomador'].includes(pageRole)) {
-    details.append(element('dt', 'VCs recebidas · IPFS'));
+    details.append(element('dt', 'VCs recebidas'));
     if (!info.vc_uris.length) details.append(element('dd', 'Nenhuma VC recebida do Emissor.'));
     for (const vc of info.vc_uris) {
       const item = element('dd');
       item.append(element('div', 'Emissor: ' + vc.issuer), element('div', 'Tipo: ' + vc.credential_type),
-        element('div', 'Válida até: ' + (vc.valid_until || 'Sem validade')), element('div', vc.uri));
+        element('div', 'Válida até: ' + (vc.valid_until || 'Sem validade')));
       details.append(item);
     }
     const credentials = info.credentials || [];
@@ -471,9 +458,9 @@ function resultMessage(operation, data) {
   }
   if (operation === 'publish_status_list') {
     return data.did_updated ? 'Lista de status publicada e DID do Emissor atualizado no ledger.'
-      : 'Lista de status publicada. O Emissor ainda não tem DID no ledger: faça Upload DID e XRPL DIDSet para o DID apontar para ela.';
+      : 'Lista de status publicada. O Emissor ainda não tem DID no ledger: publique o DID para ele apontar para a lista.';
   }
-  if (operation === 'publish_policy') return 'Política publicada. Refaça Upload DID e XRPL DIDSet do Verificador para o DID apontar para ela (#politica).';
+  if (operation === 'publish_policy') return 'Política publicada. Publique de novo o DID do Verificador para ele apontar para ela (#politica).';
   if (operation === 'request_attestation') return 'VC apresentada ao Loan Broker (Verificador). Depois da verificação, aceite a Credential em Credenciais Pendentes.';
   if (operation === 'verify_and_attest') {
     return data.result === 'already_attested' ? 'A VC já estava atestada por uma Credential do Verificador no ledger.'
@@ -502,14 +489,14 @@ function displayResult(form, operation, data) {
   } else if (operation === 'list_vcs') {
     selectedRows('VCs recebidas', data.vcs, v =>
       'Emissor: ' + v.issuer + '\nTipo: ' + v.credential_type + '\nVálida até: ' + (v.valid_until || 'Sem validade')
-        + '\nRecebida em: ' + v.received_at + '\nVC: ' + v.id + '\nURI: ' + v.uri,
+        + '\nRecebida em: ' + v.received_at + '\nVC: ' + v.id,
     [['Solicitar atestação ao Loan Broker', (v, label) => perform(form, 'request_attestation', {vc_id: v.id}, false, label)],
      ['Baixar VC cifrada', (v, label) => perform(form, 'download_vc', {vc_id: v.id}, false, label)]]);
   } else if (operation === 'consult_credentials') {
     selectedRows('VCs emitidas · ' + holderRole(data.subject_role), data.credentials, c =>
       'Titular: ' + c.subject + '\nTipo: ' + c.credential_type + '\nSituação: ' + statusText(c)
         + '\nVálida até: ' + c.valid_until + '\nEmitida em: ' + c.issued_at + (c.revoked_at ? '\nRevogada em: ' + c.revoked_at : '')
-        + '\nÍndice na lista de status: ' + c.status_index + '\nVC: ' + c.vc_id + '\nURI: ' + c.uri,
+        + '\nÍndice na lista de status: ' + c.status_index + '\nVC: ' + c.vc_id,
     [['Revogar VC selecionada', (c, label) => {
       if (c.status !== 'active') { message.textContent = 'Somente VCs ativas podem ser revogadas.'; return; }
       perform(form, 'revoke_credential', {vc_id: c.vc_id}, false, label);
@@ -562,7 +549,6 @@ function displayResult(form, operation, data) {
     message.textContent = resultMessage(operation, data)
       || (operation.startsWith('consult_') || operation.endsWith('_credentials') ? 'Consulta concluída.' : 'Operação concluída.');
     resultView.textContent = JSON.stringify(data, null, 2);
-    if (operation === 'upload_did') roleDidUris[form.dataset.role] = data.uri;
     if (['download_vp', 'download_did', 'download_vc'].includes(operation)) downloadDocument(data);
     for (const item of data.downloads || []) {
       const download = element('button', 'Baixar ' + item.filename, 'button'); download.type = 'button';
