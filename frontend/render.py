@@ -18,12 +18,12 @@ NAVIGATION = [
     ("depositante", "Depositante"),
     ("tomador", "Tomador"),
     ("emissor-de-credenciais", "Emissor de Credenciais"),
+    ("verificador", "Verificador"),
     ("documentation", "Documentação"),
 ]
-# The Verifier has no page of its own: the Loan Broker page acts as the network's Verifier. The
-# service-role keys are only read by visible(slug, role), for a per-service render that build.py does not do today.
+# The service-role keys are only read by visible(slug, role), for a per-service render that build.py does not do today.
 ROLE_SLUGS = {"loan_broker": "loan-broker", "depositante": "depositante", "tomador": "tomador",
-              "emissor_de_credenciais": "emissor-de-credenciais", "verificador": "loan-broker"}
+              "emissor_de_credenciais": "emissor-de-credenciais", "verificador": "verificador"}
 
 
 def visible(slug, role=None):
@@ -131,7 +131,7 @@ def render_page(slug, role=None):
             )
             inputs = render_fields(fields, index, operation.get("widget", ""))
             widget = operation.get("widget", "")
-            # A step may call another role's API (the Loan Broker acting as Verifier); DID dialogs of
+            # A step may call another role's API; DID dialogs of
             # that role are keyed "<role>:<operation>" so they do not clash with the page's own DID tab.
             api_role = operation.get("role") or slug
             dialogs = operation.get("dialogs", {})

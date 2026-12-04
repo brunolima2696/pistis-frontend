@@ -2,11 +2,11 @@ sequenceDiagram
     autonumber
     participant D as Depositante
     participant E as Emissor de Credenciais
-    participant V as Loan Broker (Verificador)
+    participant V as Verificador
     participant APP as Aplicação Pistis
     participant XRPL as XRP Ledger local
 
-    Note over D,XRPL: Vault privado e domínio do Depositante (emissor on-chain = Loan Broker como Verificador) configurados
+    Note over D,XRPL: Vault privado e domínio do Depositante (emissor on-chain = Verificador) configurados
     Note over D,APP: Identidade configurada conforme a configuração de identidade
     D->>APP: Consultar Vault — informar VaultID
     APP->>XRPL: Consultar Vault e domínios associados
@@ -26,7 +26,7 @@ sequenceDiagram
     APP->>APP: Entregar a VC ao Depositante (data/depositante/vcs.jsonl)#59; sem transação no ledger
     Note over APP: Pedido marcado como issued#59; a VC anterior do mesmo titular e tipo é revogada
 
-    D->>APP: VCs recebidas — solicitar atestação ao Loan Broker (VC escolhida)
+    D->>APP: VCs recebidas — solicitar atestação ao Verificador (VC escolhida)
     APP->>APP: Desafio do Verificador para o Depositante
     APP->>APP: Ler o envelope cifrado do registro do titular
     APP->>APP: Decifrar VC e montar VP assinada (authentication, challenge e domain do Verificador)

@@ -29,13 +29,13 @@ def subject_fields():
 
 def credential_steps():
     return [
-        step("Solicitar VC", "Solicite ao Emissor de Credenciais uma VC do tipo aceito pela política. A VC é entregue a você, fora do ledger; a Credential no ledger é criada depois pelo Loan Broker (Verificador).",
+        step("Solicitar VC", "Solicite ao Emissor de Credenciais uma VC do tipo aceito pela política. A VC é entregue a você, fora do ledger; a Credential no ledger é criada depois pelo Verificador.",
              [*credential_fields(), field("vp_document", "VP do titular (JSON, opcional)", input_type="file",
                    hint="Evidências para a avaliação do Emissor. Não é exigida para a emissão.")],
              ("request_credential", "Solicitar VC"), widget="credential-request"),
-        step("VCs recebidas", "Consulte as VCs entregues pelo Emissor. Apresente a VC selecionada ao Loan Broker (Verificador) para que ele a verifique e crie a Credential no ledger, ou baixe o envelope cifrado.", [],
+        step("VCs recebidas", "Consulte as VCs entregues pelo Emissor. Apresente a VC selecionada ao Verificador para que ele a verifique e crie a Credential no ledger, ou baixe o envelope cifrado.", [],
              ("list_vcs", "Consultar VCs recebidas")),
-        step("Credenciais Pendentes", "Consulte as Credentials criadas pelo Loan Broker (Verificador) para sua conta e aceite a selecionada. A URI aponta para o recibo de atestação da VC.", [],
+        step("Credenciais Pendentes", "Consulte as Credentials criadas pelo Verificador para sua conta e aceite a selecionada. A URI aponta para o recibo de atestação da VC.", [],
              ("pending_credentials", "Consultar credenciais pendentes")),
         step("Verificar Credenciais", "Liste suas Credentials aceitas e não expiradas no ledger, com a URI do recibo de atestação.", [],
              ("active_credentials", "Verificar credenciais")),
@@ -76,19 +76,15 @@ def did_step(role):
     else:
         buttons.append(("consult_issuer", "Consultar e baixar DID e metodologia do Emissor"))
     result = step("DID", "Escolha uma operação para preencher os campos e confirmar sua execução.", [],
-                  *buttons, widget="did", notice="verifier" if role == "loan-broker" else "")
+                  *buttons, widget="did", notice="verifier" if role == "verificador" else "")
     result["dialogs"] = did_dialogs(role, buttons)
     return result
 
 
-def verifier_step():
-    """Loan Broker acting as the network's Verifier: its policy and its DID (with the #politica service)."""
-    dids = [("upload_did", "Publicar DID do Verificador"), ("consult_did", "Consultar DID do Verificador")]
-    result = step("Verificador", "O Loan Broker atua como Verificador: confere as VCs apresentadas e cria as Credentials no ledger. A política lista os pares Emissor de Credenciais/tipo de credencial que ele atesta. Publique a política e, em seguida, o DID do Verificador (Publicar DID do Verificador), que contém o serviço #politica.", [],
-                  ("consult_policy", "Consultar política"), ("publish_policy", "Publicar política"), *dids,
-                  role="verificador", notice="verifier")
-    result["dialogs"] = did_dialogs("verificador", dids)
-    return result
+def policy_step():
+    """The Verifier's policy: the (Credential Issuer, credential type) pairs it attests, pointed to by its DID."""
+    return step("Política", "A política lista os pares Emissor de Credenciais/tipo de credencial que o Verificador atesta. Publique a política e, em seguida, o DID do Verificador (aba DID), que contém o serviço #politica.", [],
+                ("consult_policy", "Consultar política"), ("publish_policy", "Publicar política"))
 
 
 def credentials_step():
@@ -97,8 +93,7 @@ def credentials_step():
         field("subject_address", "Conta do titular (revogação manual)"),
         field("credential_type", "CredentialType (revogação manual)"),
     ], ("list_presentations", "Pedidos de atestação"), ("list_attestations", "Credentials emitidas"),
-        ("sync_attestations", "Sincronizar com o Emissor"), ("revoke_attestation", "Revogar Credential"),
-        role="verificador", notice="verifier")
+        ("sync_attestations", "Sincronizar com o Emissor"), ("revoke_attestation", "Revogar Credential"))
 
 
 def origination_step(role):

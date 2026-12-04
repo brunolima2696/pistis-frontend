@@ -16,7 +16,6 @@ ROLE_VARIABLES = {
     "depositante": "PISTIS_DEPOSITANTE_API_URL",
     "tomador": "PISTIS_TOMADOR_API_URL",
     "emissor-de-credenciais": "PISTIS_EMISSOR_DE_CREDENCIAIS_API_URL",
-    # Forms of the Loan Broker page that act as the network's Verifier.
     "verificador": "PISTIS_VERIFICADOR_API_URL",
 }
 

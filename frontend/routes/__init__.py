@@ -1,4 +1,4 @@
-from . import tomador, emissor_de_credenciais, depositante, documentation, flow, home, loan_broker
+from . import tomador, emissor_de_credenciais, depositante, documentation, flow, home, loan_broker, verificador
 
 PAGES = {
     "": home.PAGE,
@@ -8,4 +8,5 @@ PAGES = {
     "depositante": depositante.PAGE,
     "tomador": tomador.PAGE,
     "emissor-de-credenciais": emissor_de_credenciais.PAGE,
+    "verificador": verificador.PAGE,
 }

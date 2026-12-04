@@ -54,8 +54,8 @@ function apiUrl(role, path) {
   const base = (apiConfig.roles?.[role] || apiConfig.apiUrl || '').replace(/\/$/, '');
   return base + '/poc-pistis/api' + path;
 }
-// The first form is the DID tab's, always in the page's own role; other forms may call another
-// role's API (data-role="verificador" on the Loan Broker page).
+// The first form is the DID tab's, always in the page's own role; a step may set data-role to call
+// another role's API.
 const pageRole = document.querySelector('form[data-role]')?.dataset.role;
 let context = null;
 let busy = false;
@@ -126,11 +126,10 @@ function policyOf(form) {
 }
 function verifierNotice() {
   const broker = context.accounts['loan-broker'], verifier = context.accounts.verificador;
-  if (!verifier) return 'Conta do Verificador não informada a este serviço (VERIFICADOR_ADDRESS no serviço do Loan Broker, ou VERIFICADOR_SEED no processo único); '
-    + 'não é possível conferir se é a conta do Loan Broker. No processo único, sem VERIFICADOR_SEED, as abas Verificador e Credenciais não funcionam.';
-  if (verifier === broker) return 'O Verificador usa a conta deste Loan Broker (' + verifier + '). Publique o DID dessa conta pela aba Verificador '
-    + '(Publicar DID do Verificador), que inclui o serviço #politica. O Publicar DID da aba DID do Loan Broker gera um documento sem #politica '
-    + 'e substitui o DID do Verificador no ledger.';
+  if (!verifier) return 'Conta do Verificador não configurada neste serviço (VERIFICADOR_SEED); as operações desta página não funcionam.';
+  if (verifier === broker) return 'O Verificador usa a mesma conta do Loan Broker (' + verifier + '): quem origina também atesta as credenciais. '
+    + 'Configure uma conta própria (VERIFICADOR_SEED) para separar os papéis. O Publicar DID da página do Loan Broker '
+    + 'substitui, no ledger, o DID desta conta por um documento sem #politica.';
   return '';
 }
 function setAutomatic(input, value, force = false) {
@@ -250,10 +249,11 @@ function renderAccountIdentity(info) {
   entry('DID no ledger', info.did_status === 'Registrado' ? info.did : info.did_status);
   entry('Documento DID no ledger', info.did_document_bytes ? info.did_document_bytes + ' bytes (campo DIDDocument)' : '');
   if (pageRole === 'emissor-de-credenciais') entry('Metodologia', info.methodology_uri);
-  if (pageRole === 'loan-broker') {
-    const verifier = context.accounts.verificador;
-    entry('Conta do Verificador', !verifier ? 'Não configurada' : verifier + (verifier === context.accounts['loan-broker']
-      ? ' (mesma conta do Loan Broker)' : ' (conta diferente do Loan Broker)'));
+  if (pageRole === 'verificador') {
+    const broker = context.accounts['loan-broker'];
+    entry('Conta do Loan Broker', !broker ? 'Não configurada' : broker + (broker === context.accounts.verificador
+      ? ' (mesma conta do Verificador)' : ' (conta diferente do Verificador)'));
+    entry('Atestações registradas', info.attestations_count == null ? '' : String(info.attestations_count));
   }
   if (['depositante', 'tomador'].includes(pageRole)) {
     details.append(element('dt', 'VCs recebidas'));
@@ -448,19 +448,19 @@ function holderRole(role) {
 }
 function resultMessage(operation, data) {
   if (operation === 'issue_credential') {
-    return 'VC emitida e entregue ao titular, sem transação no ledger. O registro da credencial no ledger é feito pelo Loan Broker (Verificador) depois que o titular apresentar a VC.'
+    return 'VC emitida e entregue ao titular, sem transação no ledger. O registro da credencial no ledger é feito pelo Verificador depois que o titular apresentar a VC.'
       + (data.revoked_previous?.length ? ' VCs anteriores do titular revogadas: ' + data.revoked_previous.length + '.' : '');
   }
   if (operation === 'revoke_credential') {
     return 'VC revogada na lista de status.' + (data.did_updated ? ' DID do Emissor atualizado no ledger.' : ' O DID do Emissor não foi atualizado no ledger.')
-      + ' O registro da credencial no ledger é apagado pelo Loan Broker (Verificador) ao sincronizar com o Emissor.';
+      + ' O registro da credencial no ledger é apagado pelo Verificador ao sincronizar com o Emissor.';
   }
   if (operation === 'publish_status_list') {
     return data.did_updated ? 'Lista de status publicada e DID do Emissor atualizado no ledger.'
       : 'Lista de status publicada. O Emissor ainda não tem DID no ledger: publique o DID para ele apontar para a lista.';
   }
   if (operation === 'publish_policy') return 'Política publicada. Publique de novo o DID do Verificador para ele apontar para ela (#politica).';
-  if (operation === 'request_attestation') return 'VC apresentada ao Loan Broker (Verificador). Depois da verificação, aceite a Credential em Credenciais Pendentes.';
+  if (operation === 'request_attestation') return 'VC apresentada ao Verificador. Depois da verificação, aceite a Credential em Credenciais Pendentes.';
   if (operation === 'verify_and_attest') {
     return data.result === 'already_attested' ? 'A VC já estava atestada por uma Credential do Verificador no ledger.'
       : 'VC verificada e Credential criada no ledger. O titular deve aceitá-la.';
@@ -489,7 +489,7 @@ function displayResult(form, operation, data) {
     selectedRows('VCs recebidas', data.vcs, v =>
       'Emissor: ' + v.issuer + '\nTipo: ' + v.credential_type + '\nVálida até: ' + (v.valid_until || 'Sem validade')
         + '\nRecebida em: ' + v.received_at + '\nVC: ' + v.id,
-    [['Solicitar atestação ao Loan Broker', (v, label) => perform(form, 'request_attestation', {vc_id: v.id}, false, label)],
+    [['Solicitar atestação ao Verificador', (v, label) => perform(form, 'request_attestation', {vc_id: v.id}, false, label)],
      ['Baixar VC cifrada', (v, label) => perform(form, 'download_vc', {vc_id: v.id}, false, label)]]);
   } else if (operation === 'consult_credentials') {
     selectedRows('VCs emitidas · ' + holderRole(data.subject_role), data.credentials, c =>
