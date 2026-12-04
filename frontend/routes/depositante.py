@@ -2,7 +2,7 @@ from .forms import credential_steps, field, id_field, step
 
 PAGE = {
     "title": "Depositante",
-    "description": "Solicite credenciais e gerencie a liquidez depositada no Vault.",
+    "description": "Solicite VCs ao Emissor, obtenha a Credential do Verificador e gerencie a liquidez depositada no Vault.",
     "template": "depositante/index.html", "account": "Depositante",
     "steps": [
         *credential_steps(),

@@ -20,8 +20,10 @@ NAVIGATION = [
     ("emissor-de-credenciais", "Emissor de Credenciais"),
     ("documentation", "Documentação"),
 ]
+# The Verifier has no page of its own: the Loan Broker page acts as the network's Verifier. The
+# service-role keys are only read by visible(slug, role), for a per-service render that build.py does not do today.
 ROLE_SLUGS = {"loan_broker": "loan-broker", "depositante": "depositante", "tomador": "tomador",
-              "emissor_de_credenciais": "emissor-de-credenciais"}
+              "emissor_de_credenciais": "emissor-de-credenciais", "verificador": "loan-broker"}
 
 
 def visible(slug, role=None):
@@ -129,30 +131,38 @@ def render_page(slug, role=None):
             )
             inputs = render_fields(fields, index, operation.get("widget", ""))
             widget = operation.get("widget", "")
+            # A step may call another role's API (the Loan Broker acting as Verifier); DID dialogs of
+            # that role are keyed "<role>:<operation>" so they do not clash with the page's own DID tab.
+            api_role = operation.get("role") or slug
+            dialogs = operation.get("dialogs", {})
+            prefix = "" if api_role == slug else api_role + ":"
+            notice = operation.get("notice", "")
             extra = '<div data-policy-editor></div>' if widget == "policy" else ''
             if widget == "logs":
                 extra = '<pre data-log-content aria-live="polite">Selecione Atualizar logs.</pre>'
-            button_type, action_attribute = ("button", "data-did-start") if widget == "did" else ("submit", "data-operation")
             forms.append(
                 f'<section class="operation" role="tabpanel" id="panel-{index}" '
                 f'aria-labelledby="tab-{index}"' + (' hidden' if index else '') + '>'
                 f'<h3>{escape(title)}</h3><p>{escape(description)}</p>'
-                f'<form data-role="{escape(slug, quote=True)}" data-widget="{widget}">{extra}<div class="fields">'
+                + (f'<p class="notice" data-notice="{escape(notice, quote=True)}" role="status" hidden></p>' if notice else '')
+                + f'<form data-role="{escape(api_role, quote=True)}" data-widget="{widget}">{extra}<div class="fields">'
                 + ''.join(inputs) + '</div><div class="form-footer">'
-                + ''.join(f'<button type="{button_type}" class="button primary" {action_attribute}="{escape(name, quote=True)}">{escape(label)}</button>'
+                + ''.join(f'<button type="button" class="button primary" data-did-start="{escape(prefix + name, quote=True)}">{escape(label)}</button>'
+                          if widget == "did" or name in dialogs else
+                          f'<button type="submit" class="button primary" data-operation="{escape(name, quote=True)}">{escape(label)}</button>'
                           for name, label in operation["buttons"])
                 + ('<button type="button" class="button" data-expand-logs>Expandir logs</button>'
                    if widget == "logs" else '')
                 + '</div></form></section>'
             )
-            for name, spec in operation.get("dialogs", {}).items():
-                modal_fields = ''.join(render_fields(spec["fields"], "did-" + name,
+            for name, spec in dialogs.items():
+                modal_fields = ''.join(render_fields(spec["fields"], "did-" + (prefix + name).replace(":", "-"),
                                                      "issuer-picker" if name == "consult_issuer" else ""))
                 forms.append(
-                    f'<template data-did-operation="{escape(name, quote=True)}" '
+                    f'<template data-did-operation="{escape(prefix + name, quote=True)}" '
                     f'data-did-title="{escape(spec["title"], quote=True)}" '
                     f'data-did-description="{escape(spec["description"], quote=True)}">'
-                    f'<form data-role="{escape(slug, quote=True)}" data-did-modal>'
+                    f'<form data-role="{escape(api_role, quote=True)}" data-did-modal>'
                     f'<div class="fields">{modal_fields}</div><div class="form-footer">'
                     f'<button type="submit" class="button primary" data-operation="{escape(name, quote=True)}">'
                     'Confirmar</button></div></form></template>'

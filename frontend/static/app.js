@@ -54,8 +54,12 @@ function apiUrl(role, path) {
   const base = (apiConfig.roles?.[role] || apiConfig.apiUrl || '').replace(/\/$/, '');
   return base + '/poc-pistis/api' + path;
 }
+// The first form is the DID tab's, always in the page's own role; other forms may call another
+// role's API (data-role="verificador" on the Loan Broker page).
 const pageRole = document.querySelector('form[data-role]')?.dataset.role;
 let context = null;
+// DID URIs of other roles' forms (the Verifier's): the page's context does not carry them in service mode.
+const roleDidUris = {};
 let busy = false;
 let refreshing = null;
 
@@ -112,10 +116,35 @@ function openDidOperation(operation) {
     input.focus();
   });
   fillForms();
-  form.querySelector('input, select, textarea')?.focus();
+  (form.querySelector('input, select, textarea') || form.querySelector('button'))?.focus();
+  if (form.dataset.role !== pageRole && form.elements.namedItem('uri')) loadRoleDidUri(form.dataset.role);
+}
+async function loadRoleDidUri(role) {
+  // That role's own service knows its DID URI, also after a reload of this page.
+  if (context?.did_uris?.[role]) return;
+  try {
+    const response = await fetch(apiUrl(role, '/context?role=' + encodeURIComponent(role)), {cache: 'no-store'});
+    const data = await response.json();
+    if (response.ok && data.did_uris?.[role]) { roleDidUris[role] = data.did_uris[role]; fillForms(); }
+  } catch (error) { /* keep the URI of this session's Upload DID */ }
 }
 function roleOf(form) {
   return form.elements.namedItem('subject_role')?.value || pageRole;
+}
+function policyOf(form) {
+  // The Verifier attests both holders, so its forms suggest the types of both policies.
+  if (form.dataset.role === 'verificador') return [...(context.policies.depositante || []), ...(context.policies.tomador || [])];
+  return context.policies[roleOf(form)] || [];
+}
+function verifierNotice() {
+  const broker = context.accounts['loan-broker'], verifier = context.accounts.verificador;
+  if (!verifier) return 'Conta do Verificador não informada a este serviço (VERIFICADOR_ADDRESS no serviço do Loan Broker, ou VERIFICADOR_SEED no processo único); '
+    + 'não é possível conferir se é a conta do Loan Broker. No processo único, sem VERIFICADOR_SEED, as abas Verificador e Credenciais não funcionam.';
+  if (verifier === broker) return 'O Verificador usa a conta deste Loan Broker (' + verifier + '). Publique o DID dessa conta pela aba Verificador '
+    + '(Upload DID e XRPL DIDSet do Verificador), que inclui o serviço #politica. O Upload DID da aba DID do Loan Broker gera um documento sem #politica; '
+    + 'registrado, ele substitui o DID do Verificador.';
+  return 'O Verificador configurado (' + verifier + ') não é a conta deste Loan Broker (' + (broker || 'não configurada') + '). '
+    + 'As Credentials são criadas por essa conta, que deve constar como emissor nas regras dos domínios; os DIDs das duas contas são publicados separadamente.';
 }
 function setAutomatic(input, value, force = false) {
   const next = String(value ?? '');
@@ -137,28 +166,26 @@ function fillCredentialRequest(form, policy) {
     }));
     select.value = selected;
   }
-  const issuer = form.elements.namedItem('issuer');
-  options(issuer, policy.map(pair => pair.issuer), context.accounts['emissor-de-credenciais'], 'Nenhum emissor configurado');
-  options(form.elements.namedItem('credential_type'),
-    policy.filter(pair => pair.issuer === issuer.value).map(pair => pair.credential_type),
-    '', 'Nenhum tipo disponível');
+  // The VC is requested from the Credential Issuer; rules.json lists the Verifier, so only its types are used.
+  const issuer = context.accounts['emissor-de-credenciais'];
+  options(form.elements.namedItem('issuer'), issuer ? [issuer] : [], issuer, 'Emissor de Credenciais não configurado');
+  options(form.elements.namedItem('credential_type'), policy.map(pair => pair.credential_type), '', 'Nenhum tipo disponível');
 }
 function fillForms(forceSubject = null) {
   if (!context) return;
   document.querySelectorAll('form[data-role]').forEach(form => {
     const role = roleOf(form);
+    const policy = policyOf(form);
     if (form.dataset.widget === 'credential-request') {
-      fillCredentialRequest(form, context.policies[role] || []);
+      fillCredentialRequest(form, policy);
       return;
     }
-    const issuer = form.elements.namedItem('issuer')?.value || context.accounts['emissor-de-credenciais'];
-    const policy = context.policies[role] || [];
-    const kind = policy.find(pair => pair.issuer === issuer)?.credential_type || '';
+    const kind = policy[0]?.credential_type || '';
     form.querySelectorAll('[data-source]').forEach(input => {
       const source = input.dataset.source;
       let value;
       if (source.startsWith('state.')) value = context.state[source.slice(6)];
-      else if (source === 'did_uri') value = context.did_uris?.[pageRole];
+      else if (source === 'did_uri') value = context.did_uris?.[form.dataset.role] || roleDidUris[form.dataset.role];
       else if (source === 'issuer') value = context.accounts['emissor-de-credenciais'];
       else if (source === 'tomador_address') value = context.accounts.tomador;
       else if (source === 'broker_address') value = context.accounts['loan-broker'];
@@ -171,17 +198,15 @@ function fillForms(forceSubject = null) {
       const input = form.elements.namedItem(name);
       const list = input && document.getElementById(input.id + '-options');
       if (!list) return;
-      const options = name === 'issuer' ? policy.map(p => p.issuer)
-        : policy.filter(p => p.issuer === issuer).map(p => p.credential_type);
-      list.replaceChildren(...[...new Set(options)].map(value => {
+      const options = name === 'issuer' ? [context.accounts['emissor-de-credenciais']] : policy.map(p => p.credential_type);
+      list.replaceChildren(...[...new Set(options.filter(Boolean))].map(value => {
         const option = element('option'); option.value = value; return option;
       }));
     });
     const suggestions = form.querySelector('[data-issuer-suggestions]');
     if (suggestions) {
-      const suggestedPolicy = pageRole === 'loan-broker'
-        ? [...(context.policies.depositante || []), ...(context.policies.tomador || [])] : policy;
-      const issuers = [...new Set(suggestedPolicy.map(pair => pair.issuer))];
+      // The policies list the Verifier (on-ledger issuer); the methodology belongs to the Credential Issuer.
+      const issuers = [context.accounts['emissor-de-credenciais']].filter(Boolean);
       const placeholder = element('option', issuers.length ? 'Selecionar emissor sugerido…' : 'Nenhum emissor configurado');
       placeholder.value = '';
       suggestions.replaceChildren(placeholder, ...issuers.map(address => {
@@ -192,6 +217,11 @@ function fillForms(forceSubject = null) {
       suggestions.value = issuers.includes(form.elements.namedItem('issuer').value)
         ? form.elements.namedItem('issuer').value : '';
     }
+  });
+  const notice = verifierNotice();
+  document.querySelectorAll('[data-notice="verifier"]').forEach(item => {
+    if (item.textContent !== notice) item.textContent = notice;
+    item.hidden = false;
   });
   const editor = document.querySelector('[data-policy-editor]');
   if (editor && !editor.dataset.loaded) renderPolicyEditor(editor);
@@ -234,20 +264,35 @@ function renderAccountIdentity(info) {
   entry('DID no ledger', info.did_status === 'Registrado' ? info.did : info.did_status);
   entry('URI do documento DID · IPFS', info.did_uri);
   if (pageRole === 'emissor-de-credenciais') entry('URI da metodologia · IPFS', info.methodology_uri);
+  if (pageRole === 'loan-broker') {
+    const verifier = context.accounts.verificador;
+    entry('Conta do Verificador', !verifier ? 'Não configurada' : verifier + (verifier === context.accounts['loan-broker']
+      ? ' (mesma conta do Loan Broker)' : ' (conta diferente do Loan Broker)'));
+  }
   if (['depositante', 'tomador'].includes(pageRole)) {
-    details.append(element('dt', 'VCs de resultado · IPFS'));
-    if (!info.vc_uris.length) details.append(element('dd', info.credentials_status || 'Não foi possível consultar as VCs no ledger.'));
+    details.append(element('dt', 'VCs recebidas · IPFS'));
+    if (!info.vc_uris.length) details.append(element('dd', 'Nenhuma VC recebida do Emissor.'));
     for (const vc of info.vc_uris) {
       const item = element('dd');
       item.append(element('div', 'Emissor: ' + vc.issuer), element('div', 'Tipo: ' + vc.credential_type),
-        element('div', vc.expired ? 'Expirada' : vc.accepted ? 'Aceita' : 'Pendente de aceite'), element('div', vc.uri));
+        element('div', 'Válida até: ' + (vc.valid_until || 'Sem validade')), element('div', vc.uri));
+      details.append(item);
+    }
+    const credentials = info.credentials || [];
+    details.append(element('dt', 'Credentials no ledger'));
+    if (!credentials.length) details.append(element('dd', info.credentials_status || 'Nenhuma Credential no ledger para esta conta.'));
+    for (const c of credentials) {
+      const item = element('dd');
+      item.append(element('div', 'Emissor (Verificador): ' + c.issuer), element('div', 'Tipo: ' + c.credential_type),
+        element('div', c.expired ? 'Expirada' : c.accepted ? 'Aceita' : 'Pendente de aceite'),
+        element('div', 'Recibo: ' + (c.uri || 'Não informado')));
       details.append(item);
     }
   }
 }
 function addIssuer(section, rule = {address: '', credentialTypes: []}) {
   const row = element('div', null, 'issuer-row');
-  const addressLabel = element('label', 'Endereço do Emissor');
+  const addressLabel = element('label', 'Endereço do emissor on-chain (Verificador)');
   const address = element('input'); address.value = rule.address; address.dataset.issuerAddress = '';
   addressLabel.append(address);
   const typeLabel = element('label', 'Tipos aceitos (um por linha)');
@@ -285,22 +330,28 @@ function editedRules() {
   return rules;
 }
 function selectedRows(title, items, describe, buttons, multiple = false) {
-  showDialog(title, items.length ? 'Selecione uma opção e confira os dados.' : 'Nenhum registro encontrado.');
+  // Without buttons the rows are only listed, with nothing to select.
+  const selectable = buttons.length > 0;
+  showDialog(title, !items.length ? 'Nenhum registro encontrado.'
+    : selectable ? 'Selecione uma opção e confira os dados.' : 'Confira os dados.');
   const controls = [];
   items.forEach((item, index) => {
-    const row = element('label', null, 'selection-row');
-    const input = element('input'); input.type = multiple ? 'checkbox' : 'radio'; input.name = 'dialog-selection'; input.value = String(index);
-    row.append(input, element('pre', describe(item)));
-    dialogContent.append(row); controls.push(input);
+    const row = element(selectable ? 'label' : 'div', null, 'selection-row');
+    if (selectable) {
+      const input = element('input'); input.type = multiple ? 'checkbox' : 'radio'; input.name = 'dialog-selection'; input.value = String(index);
+      row.append(input); controls.push(input);
+    }
+    row.append(element('pre', describe(item)));
+    dialogContent.append(row);
   });
-  if (!items.length) return;
+  if (!items.length || !selectable) return;
   const footer = element('div', null, 'dialog-actions');
   buttons.forEach(([label, action]) => {
     const button = element('button', label, 'button primary'); button.type = 'button';
     button.addEventListener('click', () => {
       const chosen = controls.filter(c => c.checked).map(c => items[Number(c.value)]);
       if (!chosen.length) { message.textContent = 'Selecione ao menos uma opção.'; return; }
-      action(multiple ? chosen : chosen[0]);
+      action(multiple ? chosen : chosen[0], label);
     });
     footer.append(button);
   });
@@ -341,7 +392,7 @@ function showRequests(form, requests) {
           return;
         }
         const download = element('button', 'Baixar VP', 'button'); download.type = 'button';
-        download.addEventListener('click', () => perform(form, 'download_vp', {request_id: request.id}));
+        download.addEventListener('click', () => perform(form, 'download_vp', {request_id: request.id}, false, 'Baixar VP'));
         preview.replaceChildren(element('h3', 'VP associada ao pedido'),
           element('pre', JSON.stringify(data.result.vp, null, 2)), download, selected);
       } catch (error) { preview.replaceChildren(element('p', error.message)); }
@@ -363,14 +414,14 @@ function showProposals(form, data) {
     (p.direction === 'incoming' ? 'RECEBIDA — pode ser aceita' : 'ENVIADA — aguardando a contraparte')
       + '\nID: ' + p.id + '\n' + JSON.stringify(p.terms, null, 2),
   [
-    ['Aceitar proposta selecionada', p => {
+    ['Aceitar proposta selecionada', (p, label) => {
       if (p.direction !== 'incoming') { message.textContent = 'A contraparte deve aceitar esta proposta enviada.'; return; }
       perform(form, pageRole === 'tomador' ? 'sign_submit_loan' : 'accept_proposal',
-        {proposal_id: p.id, proposal_fingerprint: p.fingerprint});
+        {proposal_id: p.id, proposal_fingerprint: p.fingerprint}, false, label);
     }],
-    ['Descartar proposta enviada', p => {
+    ['Descartar proposta enviada', (p, label) => {
       if (p.direction !== 'outgoing') { message.textContent = 'Somente o proponente pode descartar esta proposta.'; return; }
-      perform(form, 'discard_proposal', {proposal_id: p.id, proposal_fingerprint: p.fingerprint});
+      perform(form, 'discard_proposal', {proposal_id: p.id, proposal_fingerprint: p.fingerprint}, false, label);
     }],
   ]);
 }
@@ -398,33 +449,108 @@ function paymentIntervalSeconds(value) {
   }
   return String(seconds);
 }
+const STATUS_LABELS = {active: 'Ativa', revoked: 'Revogada', expired: 'Expirada', replaced: 'Substituída',
+  missing: 'Ausente do ledger', received: 'Recebida', valid: 'Válida', rejected: 'Recusada'};
+const REASON_LABELS = {manual: 'manualmente', vc_revoked: 'VC revogada pelo Emissor', expired: 'VC expirada',
+  replacement_failed: 'falha ao substituir', reissued: 'reemissão', revoked: 'pelo Emissor'};
+function statusText(item) {
+  return (STATUS_LABELS[item.status] || item.status)
+    + (item.reason ? ' (' + (REASON_LABELS[item.reason] || item.reason) + ')' : '');
+}
+function holderRole(role) {
+  return role === 'tomador' ? 'Tomador' : role === 'depositante' ? 'Depositante' : role || 'Não informado';
+}
+function resultMessage(operation, data) {
+  if (operation === 'issue_credential') {
+    return 'VC emitida e entregue ao titular, sem transação no ledger. A Credential é criada pelo Loan Broker (Verificador) depois que o titular apresentar a VC.'
+      + (data.revoked_previous?.length ? ' VCs anteriores do titular revogadas: ' + data.revoked_previous.length + '.' : '');
+  }
+  if (operation === 'revoke_credential') {
+    return 'VC revogada na lista de status.' + (data.did_updated ? ' DID do Emissor atualizado no ledger.' : ' O DID do Emissor não foi atualizado no ledger.')
+      + ' A Credential é apagada pelo Loan Broker (Verificador) ao sincronizar com o Emissor.';
+  }
+  if (operation === 'publish_status_list') {
+    return data.did_updated ? 'Lista de status publicada e DID do Emissor atualizado no ledger.'
+      : 'Lista de status publicada. O Emissor ainda não tem DID no ledger: faça Upload DID e XRPL DIDSet para o DID apontar para ela.';
+  }
+  if (operation === 'publish_policy') return 'Política publicada. Refaça Upload DID e XRPL DIDSet do Verificador para o DID apontar para ela (#politica).';
+  if (operation === 'request_attestation') return 'VC apresentada ao Loan Broker (Verificador). Depois da verificação, aceite a Credential em Credenciais Pendentes.';
+  if (operation === 'verify_and_attest') {
+    return data.result === 'already_attested' ? 'A VC já estava atestada por uma Credential do Verificador no ledger.'
+      : 'VC verificada e Credential criada no ledger. O titular deve aceitá-la.';
+  }
+  if (operation === 'revoke_attestation') return 'Credential apagada do ledger (CredentialDelete).';
+  if (operation === 'sync_attestations') {
+    return 'Credentials conferidas: ' + data.checked + '. Apagadas por revogação da VC: ' + data.revoked.length
+      + '. Apagadas por expiração: ' + data.expired.length + '. Ausentes do ledger: ' + data.missing.length
+      + '. Erros: ' + data.errors.length + '.';
+  }
+  return '';
+}
 function displayResult(form, operation, data) {
   if (operation === 'list_requests') {
     showRequests(form, data.requests);
   } else if (operation === 'pending_credentials') {
     selectedRows('Credenciais pendentes', data.credentials, c =>
-      'Emissor: ' + c.issuer + '\nTipo: ' + c.credential_type + '\nConta: ' + c.subject
-        + '\nExpiração: ' + formatCredentialExpiration(c.expiration),
-    [['Aceitar credencial', c => perform(form, 'accept_credential', {credential_id: c.id})],
-     ['Baixar VC cifrada', c => perform(form, 'download_vc', {credential_id: c.id})]]);
+      'Emissor (Verificador): ' + c.issuer + '\nTipo: ' + c.credential_type + '\nConta: ' + c.subject
+        + '\nRecibo de atestação: ' + (c.uri || 'Não informado') + '\nExpiração: ' + formatCredentialExpiration(c.expiration),
+    [['Aceitar credencial', (c, label) => perform(form, 'accept_credential', {credential_id: c.id}, false, label)]]);
   } else if (operation === 'active_credentials') {
     selectedRows('Credenciais aceitas', data.credentials, c =>
-      'Emissor: ' + c.issuer + '\nTipo: ' + c.credential_type + '\nURI: ' + (c.uri || 'Não informada')
-        + '\nExpiração: ' + formatCredentialExpiration(c.expiration),
-      [['Baixar VC cifrada', c => perform(form, 'download_vc', {credential_id: c.id})]]);
+      'Emissor (Verificador): ' + c.issuer + '\nTipo: ' + c.credential_type
+        + '\nRecibo de atestação: ' + (c.uri || 'Não informado') + '\nExpiração: ' + formatCredentialExpiration(c.expiration), []);
+  } else if (operation === 'list_vcs') {
+    selectedRows('VCs recebidas', data.vcs, v =>
+      'Emissor: ' + v.issuer + '\nTipo: ' + v.credential_type + '\nVálida até: ' + (v.valid_until || 'Sem validade')
+        + '\nRecebida em: ' + v.received_at + '\nVC: ' + v.id + '\nURI: ' + v.uri,
+    [['Solicitar atestação ao Loan Broker', (v, label) => perform(form, 'request_attestation', {vc_id: v.id}, false, label)],
+     ['Baixar VC cifrada', (v, label) => perform(form, 'download_vc', {vc_id: v.id}, false, label)]]);
+  } else if (operation === 'consult_credentials') {
+    selectedRows('VCs emitidas · ' + holderRole(data.subject_role), data.credentials, c =>
+      'Titular: ' + c.subject + '\nTipo: ' + c.credential_type + '\nSituação: ' + statusText(c)
+        + '\nVálida até: ' + c.valid_until + '\nEmitida em: ' + c.issued_at + (c.revoked_at ? '\nRevogada em: ' + c.revoked_at : '')
+        + '\nÍndice na lista de status: ' + c.status_index + '\nVC: ' + c.vc_id + '\nURI: ' + c.uri,
+    [['Revogar VC selecionada', (c, label) => {
+      if (c.status !== 'active') { message.textContent = 'Somente VCs ativas podem ser revogadas.'; return; }
+      perform(form, 'revoke_credential', {vc_id: c.vc_id}, false, label);
+    }]]);
+    message.textContent += ' Lista de status: ' + (data.status_list_uri || 'não publicada') + '.';
+  } else if (operation === 'list_presentations' && form.dataset.role === 'verificador') {
+    selectedRows('Pedidos de atestação', data.presentations, p => {
+      const v = p.verification;
+      let text = 'Apresentação: ' + p.id + '\nTitular: ' + p.holder + '\nRecebida: ' + p.received_at + '\nSituação: ' + statusText(p);
+      if (v && v.status === 'valid') {
+        text += '\nConta: ' + v.subject + '\nTipo: ' + v.credential_type + '\nVC: ' + v.vc_id + '\nVerificada: ' + v.verified_at;
+      } else if (v) text += '\nMotivo: ' + v.reason;
+      return text;
+    }, [['Verificar e criar Credential', (p, label) => {
+      if (p.status !== 'received') { message.textContent = 'Esta apresentação já foi verificada.'; return; }
+      perform(form, 'verify_and_attest', {presentation_id: p.id}, false, label);
+    }]]);
+  } else if (operation === 'list_attestations') {
+    selectedRows('Credentials emitidas', data.attestations, a =>
+      'Titular: ' + a.subject + '\nPapel: ' + holderRole(a.subject_role) + '\nTipo: ' + a.credential_type
+        + '\nSituação: ' + statusText(a) + '\nVC: ' + a.vc_id + '\nEmissor da VC: ' + a.vc_issuer
+        + '\nVálida até: ' + (a.valid_until || 'Sem validade') + '\nRecibo de atestação: ' + a.receipt_uri
+        + '\nAtestada em: ' + a.attested_at + '\nTransação: ' + a.hash,
+    [['Revogar Credential', (a, label) => {
+      if (a.status !== 'active') { message.textContent = 'Somente Credentials ativas podem ser revogadas.'; return; }
+      perform(form, 'revoke_attestation', {attestation_id: a.id}, false, label);
+    }]]);
   } else if (operation === 'list_presentations') {
     selectedRows('Verificações recebidas', data.presentations, p => {
       const v = p.verification;
-      let text = 'Apresentação: ' + p.id + '\nTitular: ' + p.holder + '\nRecebida: ' + p.received_at + '\nSituação: ' + p.status;
+      let text = 'Apresentação: ' + p.id + '\nTitular: ' + p.holder + '\nRecebida: ' + p.received_at + '\nSituação: ' + statusText(p);
       if (v && v.status === 'valid') {
-        text += '\nEmissor: ' + v.issuer + '\nTipo: ' + v.credential_type + '\nClasse de risco: ' + v.risk_class
+        text += '\nEmissor da VC: ' + v.issuer + '\nAtestador (Verificador): ' + v.attester + '\nRecibo de atestação: ' + v.receipt_uri
+          + '\nTipo: ' + v.credential_type + '\nClasse de risco: ' + v.risk_class
           + '\nLimite recomendado: ' + v.recommended_limit.value + ' ' + v.recommended_limit.currency
           + '\nPrazo máximo: ' + v.max_term_days + ' dias\nVálida até: ' + v.valid_until + '\nVerificada: ' + v.verified_at;
       } else if (v) text += '\nMotivo: ' + v.reason;
       return text;
-    }, [['Verificar apresentação selecionada', p => {
+    }, [['Verificar apresentação selecionada', (p, label) => {
       if (p.status !== 'received') { message.textContent = 'Esta apresentação já foi verificada.'; return; }
-      perform(form, 'verify_presentation', {...Object.fromEntries(new FormData(form)), presentation_id: p.id});
+      perform(form, 'verify_presentation', {...Object.fromEntries(new FormData(form)), presentation_id: p.id}, false, label);
     }]]);
   } else if (operation === 'list_proposals') {
     showProposals(form, data);
@@ -433,8 +559,10 @@ function displayResult(form, operation, data) {
       ? data.entries.map(entry => JSON.stringify(entry, null, 2)).join('\n\n') : 'Nenhum registro nesta origem.';
     dialog.close();
   } else {
-    message.textContent = operation.startsWith('consult_') || operation.endsWith('_credentials') ? 'Consulta concluída.' : 'Operação concluída.';
+    message.textContent = resultMessage(operation, data)
+      || (operation.startsWith('consult_') || operation.endsWith('_credentials') ? 'Consulta concluída.' : 'Operação concluída.');
     resultView.textContent = JSON.stringify(data, null, 2);
+    if (operation === 'upload_did') roleDidUris[form.dataset.role] = data.uri;
     if (['download_vp', 'download_did', 'download_vc'].includes(operation)) downloadDocument(data);
     for (const item of data.downloads || []) {
       const download = element('button', 'Baixar ' + item.filename, 'button'); download.type = 'button';
@@ -446,13 +574,14 @@ function displayResult(form, operation, data) {
     }
   }
 }
-async function perform(form, operation, values, confirmed = false) {
+async function perform(form, operation, values, confirmed = false, label = '') {
   if (busy) return;
   const readOnly = operation.startsWith('consult_') || operation.startsWith('list_')
     || ['pending_credentials', 'active_credentials'].includes(operation);
   if (!readOnly && !confirmed) {
-    const label = form.querySelector(`[data-operation="${operation}"]`)?.textContent.trim() || operation;
-    if (!await confirmOperation('Confirmar operação', 'Confirmar esta operação: ' + label + '?')) return;
+    // Actions started from a dialog have no button in the form; they pass their own label.
+    const text = label || form.querySelector(`[data-operation="${operation}"]`)?.textContent.trim() || operation;
+    if (!await confirmOperation('Confirmar operação', 'Confirmar esta operação: ' + text + '?')) return;
   }
   if (busy) return;
   busy = true;
@@ -527,7 +656,7 @@ async function submitOperation(event) {
     if (!await refreshContext()) return;
     const role = operation === 'create_depositante_domain' ? 'depositante' : 'tomador';
     selectedRows('Regras do domínio de ' + (role === 'depositante' ? 'Depositantes' : 'Tomadores'),
-      context.policies[role] || [], pair => 'Emissor: ' + pair.issuer + '\nTipo: ' + pair.credential_type,
+      context.policies[role] || [], pair => 'Emissor on-chain (Verificador): ' + pair.issuer + '\nTipo: ' + pair.credential_type,
       [['Criar domínio com as regras selecionadas', selected => perform(form, operation,
         {...values, selected_credentials: JSON.stringify(selected)}, true)]], true);
     return;

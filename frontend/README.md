@@ -4,14 +4,14 @@ HTML, CSS, JavaScript e definições das telas ficam nesta pasta. O build gera u
 
 ## Configuração
 
-Copie `frontend/.env.example` para `frontend/.env`. Configure `PISTIS_API_URL` com a origem HTTPS de uma API única ou gateway, sem `/poc-pistis/api`. Se houver uma API por papel, configure as quatro variáveis `PISTIS_*_API_URL`; elas prevalecem sobre a URL comum.
+Copie `frontend/.env.example` para `frontend/.env`. Configure `PISTIS_API_URL` com a origem HTTPS de uma API única ou gateway, sem `/poc-pistis/api`. Se houver uma API por papel, configure as cinco variáveis `PISTIS_*_API_URL`; elas prevalecem sobre a URL comum. A do Verificador (`PISTIS_VERIFICADOR_API_URL`) é usada pelas abas **Verificador** e **Credenciais** da página do Loan Broker, que atua como Verificador da rede.
 
 Essas URLs são públicas e incluídas no JavaScript durante o build. Não coloque seeds, chaves ou tokens nesse arquivo. O frontend não recebe endereços RPC nem a API administrativa do IPFS. Mudar uma variável exige novo build/deploy.
 
 ## Netlify
 
 1. Importe o repositório, mantendo a base na raiz. O `netlify.toml` define o build e publica somente `frontend/dist/`.
-2. Cadastre `PISTIS_API_URL` ou as quatro URLs por papel nas variáveis de ambiente do Netlify, disponíveis no build. Para os quatro serviços da vps, use uma origem por papel (tabela abaixo); uma URL única exige gateway que encaminhe também `/context?role=...` ao serviço correspondente.
+2. Cadastre `PISTIS_API_URL` ou as cinco URLs por papel nas variáveis de ambiente do Netlify, disponíveis no build. Para os cinco serviços da vps, use uma origem por papel (tabela abaixo); uma URL única exige gateway que encaminhe também `/context?role=...` ao serviço correspondente.
 3. Execute o deploy. A interface fica em `/poc-pistis/`.
 4. Configure cada API para aceitar o domínio da interface, conforme abaixo. Para previews, autorize a origem exata; não use curingas.
 
@@ -27,6 +27,9 @@ O backend fica no repositório [xrpl-tcc](https://github.com/brunolima2696/xrpl-
 | `PISTIS_DEPOSITANTE_API_URL` | `https://depositante.76-13-164-141.sslip.io` |
 | `PISTIS_TOMADOR_API_URL` | `https://tomador.76-13-164-141.sslip.io` |
 | `PISTIS_EMISSOR_DE_CREDENCIAIS_API_URL` | `https://emissor-de-credenciais.76-13-164-141.sslip.io` |
+| `PISTIS_VERIFICADOR_API_URL` | `https://verificador.76-13-164-141.sslip.io` |
+
+O Emissor de Credenciais emite e revoga só a VC (lista de status). A `Credential` no ledger é criada e apagada pelo serviço do Verificador, operado na página do Loan Broker; no backend, `VERIFICADOR_ADDRESS` pode ser a mesma conta do Loan Broker. Um site do Netlify configurado só com as quatro URLs anteriores falha no build até receber `PISTIS_VERIFICADOR_API_URL`, e o serviço do Verificador também precisa da origem da interface em `PISTIS_CORS_ORIGINS`; sem isso, as abas Verificador e Credenciais falham no navegador.
 
 No backend, `PISTIS_CORS_ORIGINS` lista as origens aceitas pelo navegador (hoje `https://pistis-frontend.netlify.app`); uma origem nova, como a de um deploy preview, precisa ser incluída lá. `GET /poc-pistis/health` verifica o processo HTTP, não a saúde dos nós.
 

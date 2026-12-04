@@ -16,6 +16,8 @@ ROLE_VARIABLES = {
     "depositante": "PISTIS_DEPOSITANTE_API_URL",
     "tomador": "PISTIS_TOMADOR_API_URL",
     "emissor-de-credenciais": "PISTIS_EMISSOR_DE_CREDENCIAIS_API_URL",
+    # Forms of the Loan Broker page that act as the network's Verifier.
+    "verificador": "PISTIS_VERIFICADOR_API_URL",
 }
 
 
@@ -35,7 +37,7 @@ def configuration(environ):
     default = public_url(environ.get("PISTIS_API_URL", ""))
     roles = {role: public_url(environ.get(variable, "")) for role, variable in ROLE_VARIABLES.items()}
     if not default and any(not value for value in roles.values()):
-        raise ValueError("Configure PISTIS_API_URL ou as quatro URLs de API por papel.")
+        raise ValueError("Configure PISTIS_API_URL ou as cinco URLs de API por papel.")
     return {"apiUrl": default, "roles": roles}
 
 
