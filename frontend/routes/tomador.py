@@ -6,10 +6,10 @@ PAGE = {
     "template": "tomador/index.html", "account": "Tomador",
     "steps": [
         *credential_steps(),
-        step("Apresentar Credencial", "Decifra a VC recebida do Emissor, assina uma VP com o desafio do Loan Broker e a entrega a ele. Na verificação, o Loan Broker confere também a Credential do Verificador cujo recibo atesta essa VC.", [
+        step("Apresentar Credencial", "Decifra a VC recebida do Emissor, assina uma VP com o desafio do Originador e a entrega a ele. Na verificação, o Originador confere também a Credential do Verificador cujo recibo atesta essa VC.", [
             field("vc_id", "VC (urn:uuid; vazio = última VC recebida)"),
-            field("challenge", "Desafio (vazio = último desafio aberto do Loan Broker)"),
-            field("domain", "Domain (vazio = DID do Loan Broker)"),
+            field("challenge", "Desafio (vazio = último desafio aberto do Originador)"),
+            field("domain", "Domain (vazio = DID do Originador)"),
         ], ("present_credential", "Apresentar credencial")),
         origination_step("tomador"),
         step("Pagamento", "Selecione o empréstimo e informe o valor do pagamento.", [

@@ -14,7 +14,7 @@ DIAGRAMS_DIR = WEB_DIR.parent / "docs" / "diagrams"
 PREFIX = "/poc-pistis"
 NAVIGATION = [
     ("", "Visão geral"),
-    ("loan-broker", "Loan Broker"),
+    ("loan-broker", "Originador"),
     ("depositante", "Depositante"),
     ("tomador", "Tomador"),
     ("emissor-de-credenciais", "Emissor de Credenciais"),
