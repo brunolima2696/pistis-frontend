@@ -1,6 +1,6 @@
 sequenceDiagram
     autonumber
-    participant LB as Loan Broker
+    participant LB as Originador
     participant APP as Aplicação Pistis
     participant XRPL as XRP Ledger local
 
@@ -16,7 +16,7 @@ sequenceDiagram
     LB->>APP: Vault — criar Vault privado
     APP->>XRPL: VaultCreate (DomainID, BorrowerDomainID)
     XRPL-->>APP: VaultID
-    LB->>APP: Loan Broker — registrar
+    LB->>APP: LoanBroker — registrar
     APP->>XRPL: LoanBrokerSet (VaultID)
     XRPL-->>APP: LoanBrokerID
     LB->>APP: Cobertura — depositar <VALOR> XRP

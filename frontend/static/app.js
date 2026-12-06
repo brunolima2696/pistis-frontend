@@ -127,8 +127,8 @@ function policyOf(form) {
 function verifierNotice() {
   const broker = context.accounts['loan-broker'], verifier = context.accounts.verificador;
   if (!verifier) return 'Conta do Verificador não configurada neste serviço (VERIFICADOR_SEED); as operações desta página não funcionam.';
-  if (verifier === broker) return 'O Verificador usa a mesma conta do Loan Broker (' + verifier + '): quem origina também atesta as credenciais. '
-    + 'Configure uma conta própria (VERIFICADOR_SEED) para separar os papéis. O Publicar DID da página do Loan Broker '
+  if (verifier === broker) return 'O Verificador usa a mesma conta do Originador (' + verifier + '): quem origina também atesta as credenciais. '
+    + 'Configure uma conta própria (VERIFICADOR_SEED) para separar os papéis. O Publicar DID da página do Originador '
     + 'substitui, no ledger, o DID desta conta por um documento sem #politica.';
   return '';
 }
@@ -251,7 +251,7 @@ function renderAccountIdentity(info) {
   if (pageRole === 'emissor-de-credenciais') entry('Metodologia', info.methodology_uri);
   if (pageRole === 'verificador') {
     const broker = context.accounts['loan-broker'];
-    entry('Conta do Loan Broker', !broker ? 'Não configurada' : broker + (broker === context.accounts.verificador
+    entry('Conta do Originador', !broker ? 'Não configurada' : broker + (broker === context.accounts.verificador
       ? ' (mesma conta do Verificador)' : ' (conta diferente do Verificador)'));
     entry('Atestações registradas', info.attestations_count == null ? '' : String(info.attestations_count));
   }

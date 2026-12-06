@@ -97,7 +97,7 @@ def credentials_step():
 
 
 def origination_step(role):
-    other = field("tomador_address", "Tomador", source="tomador_address") if role == "loan_broker" else field("broker_address", "Loan Broker", source="broker_address")
+    other = field("tomador_address", "Tomador", source="tomador_address") if role == "loan_broker" else field("broker_address", "Originador", source="broker_address")
     return step("Originação", "Consulte propostas recebidas ou crie uma proposta para a contraparte.", [
         id_field("loan_broker_id", "LoanBrokerID"), other,
         field("principal", "Valor do empréstimo (XRP)", "100"), field("payment_total", "Número de parcelas", "1"),

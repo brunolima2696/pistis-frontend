@@ -3,7 +3,7 @@ sequenceDiagram
     participant T as Tomador
     participant E as Emissor de Credenciais
     participant V as Verificador
-    participant LB as Loan Broker
+    participant LB as Originador
     participant APP as Aplicação Pistis
     participant XRPL as XRP Ledger local
 
@@ -51,25 +51,25 @@ sequenceDiagram
     APP->>XRPL: CredentialAccept pelo Tomador (Issuer = Verificador)
     XRPL-->>APP: Credencial aceita
 
-    LB->>APP: Subscrição — gerar desafio para o Tomador
+    LB->>APP: Verificação do Tomador — gerar desafio para o Tomador
     APP->>APP: Guardar challenge de uso único e validade curta
     T->>APP: Apresentar Credencial (VC escolhida)
     APP->>APP: Ler o envelope cifrado do registro do Tomador
     APP->>APP: Decifrar VC com a chave X25519 do Tomador
-    APP->>APP: Montar VP (holder, VC) e assinar com authentication, challenge e domain do Loan Broker
-    APP-->>LB: Entregar VP na caixa do Loan Broker
-    LB->>APP: Subscrição — verificar VP recebida
+    APP->>APP: Montar VP (holder, VC) e assinar com authentication, challenge e domain do Originador
+    APP-->>LB: Entregar VP na caixa do Originador
+    LB->>APP: Verificação do Tomador — verificar VP recebida
     APP->>XRPL: Resolver DIDs do Tomador e do Emissor (DIDDocument)
     APP->>APP: Baixar a lista de status do Emissor e conferir o hash
     APP->>APP: Verificar prova da VP, challenge (consumido), domain, prova da VC e bit de revogação
     APP->>XRPL: Consultar BorrowerDomainID do Vault e Credential aceita do Verificador
     APP->>APP: Baixar o recibo apontado pela URI da Credential e conferir o hash
     APP->>APP: Conferir prova do Verificador e se o recibo atesta esta VC (vc.id e digest)
-    APP->>APP: Registrar subscrição (Emissor, Verificador, classe, limite, prazo, hash da VP)
-    Note over LB,APP: Sem subscrição válida e recente, ou acima de limite/prazo, a proposta é recusada
+    APP->>APP: Registrar verificação (Emissor, Verificador, classe, limite, prazo, hash da VP)
+    Note over LB,APP: Sem verificação válida e recente, ou acima de limite/prazo, a proposta é recusada
     LB->>APP: Originação — criar proposta de <VALOR> XRP
     Note over LB,APP: <N> parcelas, intervalo de <DD:HH:MM> e <Juros(%)>
-    APP->>APP: Preparar LoanSet e assinar pela conta do Loan Broker
+    APP->>APP: Preparar LoanSet e assinar pela conta do Originador
     Note over APP: Transação parcialmente assinada em proposals.jsonl, fora do ledger
     APP-->>LB: Proposta preparada
     T->>APP: Originação — consultar, revisar e aceitar proposta
