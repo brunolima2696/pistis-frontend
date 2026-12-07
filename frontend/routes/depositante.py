@@ -15,5 +15,8 @@ PAGE = {
         step("Consultar Vault", "Consulte as regras de credenciamento efetivamente associadas ao Vault.", [
             id_field("vault_id", "VaultID"),
         ], ("consult_vault", "Consultar Vault")),
+        step("Consultar carteira", "A partir do VaultID, veja quem atesta os Tomadores (o Verificador e os Emissores que ele aceita, com a metodologia de cada um) e, para cada empréstimo do Originador, a classe registrada e o recibo de atestação, que identifica o Emissor que avaliou o Tomador.", [
+            id_field("vault_id", "VaultID"), id_field("loan_broker_id", "LoanBrokerID"),
+        ], ("consult_portfolio", "Consultar carteira")),
     ],
 }

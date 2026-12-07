@@ -317,6 +317,7 @@ Rota: `/poc-pistis/tomador`.
 | **Pagamento** | Informar `LoanID` e valor em XRP; submeter `LoanPay`. |
 | **Consultar Empréstimo** | Consultar o Loan, seus campos de credenciamento e o estado após pagamento. |
 | **Consultar Vault** | Consultar as regras de credenciamento associadas ao Vault. |
+| **Consultar carteira** | A partir do `VaultID`, ver o Verificador e os Emissores que ele aceita (com a metodologia de cada um) e, para cada empréstimo do Originador, o par registrado e o recibo de atestação, com a prova do Verificador conferida e o Emissor que avaliou o Tomador. |
 | **Encerramento** | Excluir o objeto Loan quitado com `LoanDelete`. |
 | **Logs** | Carregar os registros das operações deste papel na interface. |
 
