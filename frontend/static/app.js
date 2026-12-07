@@ -538,6 +538,23 @@ function displayResult(form, operation, data) {
       if (p.status !== 'received') { message.textContent = 'Esta apresentação já foi verificada.'; return; }
       perform(form, 'verify_presentation', {...Object.fromEntries(new FormData(form)), presentation_id: p.id}, false, label);
     }]]);
+  } else if (operation === 'consult_portfolio') {
+    const attesters = (data.attesters || []).map(a => {
+      if (!a.policy) return a.account + ' (sem política publicada)';
+      const issuers = (a.issuers || []).map(i => i.account + (i.methodology ? ' (metodologia publicada)' : ' (metodologia indisponível)'));
+      return a.account + ' (Verificador; Emissores aceitos: ' + (issuers.join(', ') || 'nenhum') + ')';
+    });
+    selectedRows('Carteira do Originador', data.loans || [], l => {
+      let text = 'Empréstimo: ' + l.loan_id + '\nTomador: ' + l.borrower
+        + '\nRegistrado no empréstimo: ' + (l.pair.issuer || 'sem par') + ' · ' + (l.pair.credential_type || 'sem tipo');
+      if (l.receipt) {
+        text += '\nRecibo de atestação: ' + l.receipt_uri
+          + '\nProva do recibo: ' + (l.receipt_proof === 'valid' ? 'válida' : l.receipt_proof)
+          + '\nEmissor que avaliou: ' + (l.emissor_did || 'não identificado');
+      } else text += '\nRecibo: ' + (l.receipt_error || 'indisponível');
+      return text;
+    }, []);
+    message.textContent = 'Emissores on-chain da política de Tomadores: ' + (attesters.join('; ') || 'nenhum') + '.';
   } else if (operation === 'list_proposals') {
     showProposals(form, data);
   } else if (operation === 'consult_logs') {
